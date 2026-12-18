@@ -15,23 +15,55 @@
 #include "../../ecmult_gen.h"
 #include "../../scalar.h"
 
-static const unsigned char p521_musig_secnonce_magic[4]    = { 0x22, 0x0e, 0xdc, 0x52 };
+static const unsigned char p521_musig_secnonce_magic[4]    = { 0x22, 0x0e, 0xdc, 0x53 };
 static const unsigned char p521_musig_pubnonce_magic[4]    = { 0xf5, 0x7a, 0x3d, 0x52 };
 static const unsigned char p521_musig_aggnonce_magic[4]    = { 0xa8, 0xb7, 0xe8, 0x52 };
-static const unsigned char p521_musig_session_magic[4]     = { 0x9d, 0xed, 0xe9, 0x52 };
+static const unsigned char p521_musig_session_magic[4]     = { 0x9d, 0xed, 0xe9, 0x53 };
 static const unsigned char p521_musig_partial_sig_magic[4] = { 0xeb, 0xfb, 0x1a, 0x52 };
 
-static void p521_musig_secnonce_save(secp521r1_musig_secnonce *secnonce, const p521_scalar *k, const p521_ge *pk) {
+#define P521_MUSIG_BOUND_EARLY        0
+#define P521_MUSIG_BOUND_PREPROCESSED 1
+#define P521_MUSIG_BOUND_MESSAGE      2
+
+static void p521_musig_ctx_hash(unsigned char *out32, const secp521r1_musig_keyagg_cache *cache, const unsigned char *msg, size_t msglen, int include_msg) {
+    p521_shake256 st;
+    if (include_msg) {
+        static const unsigned char empty = 0;
+        p521_shake256_v4_init(&st, "musig/bound-ctx", 15, 32);
+        p521_shake256_v4_write_frame(&st, cache->data, sizeof(cache->data));
+        p521_shake256_v4_write_frame(&st, msg != NULL ? msg : &empty, msglen);
+    } else {
+        p521_shake256_v4_init(&st, "musig/pre-ctx", 13, 32);
+        p521_shake256_v4_write_frame(&st, cache->data, sizeof(cache->data));
+    }
+    p521_shake256_v4_finish(&st, out32, 32);
+}
+
+static void p521_musig_secnonce_mac(unsigned char *mac16, const unsigned char *data_prefix301) {
+    p521_shake256 st;
+    /* Authenticate (magic, k1, k2, pk, bound_mode, bound_ctx_hash) under secret k1||k2. */
+    p521_shake256_v4_init(&st, "musig/secnonce-mac", 18, 16);
+    p521_shake256_v4_write_frame(&st, data_prefix301, 301);
+    p521_shake256_v4_finish(&st, mac16, 16);
+}
+
+static void p521_musig_secnonce_save(secp521r1_musig_secnonce *secnonce, const p521_scalar *k, const p521_ge *pk, unsigned char bound_mode, const unsigned char *bound_ctx_hash32) {
+    STATIC_ASSERT(sizeof(secp521r1_musig_secnonce) >= 317);
     memcpy(&secnonce->data[0], p521_musig_secnonce_magic, 4);
     p521_scalar_get_b66(&secnonce->data[4], &k[0]);
     p521_scalar_get_b66(&secnonce->data[70], &k[1]);
     p521_ge_to_bytes(&secnonce->data[136], pk);
+    secnonce->data[268] = bound_mode;
+    memcpy(&secnonce->data[269], bound_ctx_hash32, 32);
+    p521_musig_secnonce_mac(&secnonce->data[301], &secnonce->data[0]);
 }
 
-static int p521_musig_secnonce_load(const secp521r1_context *ctx, p521_scalar *k, p521_ge *pk, const secp521r1_musig_secnonce *secnonce) {
+static int p521_musig_secnonce_load(const secp521r1_context *ctx, p521_scalar *k, p521_ge *pk, unsigned char *bound_mode, unsigned char *bound_ctx_hash32, const secp521r1_musig_secnonce *secnonce) {
     unsigned char magic[4];
     unsigned char pk_bytes[132];
-    int k0_ok, k1_ok, ok;
+    unsigned char expected_mac[16];
+    unsigned char mode, diff = 0;
+    int k0_ok, k1_ok, ok, mac_ok, i;
 
     memcpy(magic, &secnonce->data[0], 4);
     secp521r1_declassify(ctx, magic, sizeof(magic));
@@ -45,6 +77,21 @@ static int p521_musig_secnonce_load(const secp521r1_context *ctx, p521_scalar *k
         p521_scalar_clear(&k[0]);
         p521_scalar_clear(&k[1]);
         return 0;
+    }
+
+    /* Constant-time MAC verification over (magic, k1, k2, pk, bound_mode, bound_ctx_hash)
+     * so flipping bound_mode (e.g. 2 -> 0) or tampering with bound_ctx_hash fails closed. */
+    p521_musig_secnonce_mac(expected_mac, &secnonce->data[0]);
+    for (i = 0; i < 16; i++) {
+        diff |= (unsigned char)(expected_mac[i] ^ secnonce->data[301 + i]);
+    }
+    secp256k1_memclear_explicit(expected_mac, sizeof(expected_mac));
+    mac_ok = (diff == 0);
+    secp521r1_declassify(ctx, &mac_ok, sizeof(mac_ok));
+    if (!mac_ok) {
+        p521_scalar_clear(&k[0]);
+        p521_scalar_clear(&k[1]);
+        ARG_CHECK(0);
     }
 
     memcpy(pk_bytes, &secnonce->data[136], 132);
@@ -62,6 +109,17 @@ static int p521_musig_secnonce_load(const secp521r1_context *ctx, p521_scalar *k
         p521_scalar_clear(&k[1]);
         ARG_CHECK(0);
     }
+
+    mode = secnonce->data[268];
+    secp521r1_declassify(ctx, &mode, sizeof(mode));
+    if (mode > P521_MUSIG_BOUND_MESSAGE) {
+        p521_scalar_clear(&k[0]);
+        p521_scalar_clear(&k[1]);
+        ARG_CHECK(0);
+    }
+    *bound_mode = mode;
+    memcpy(bound_ctx_hash32, &secnonce->data[269], 32);
+    secp521r1_declassify(ctx, bound_ctx_hash32, 32);
     return 1;
 }
 
@@ -120,11 +178,14 @@ static int p521_musig_aggnonce_load(const secp521r1_context *ctx, p521_ge *ges, 
 
 static void p521_musig_session_save(secp521r1_musig_session *session, const p521_musig_session_internal *si) {
     unsigned char *ptr = session->data;
+    STATIC_ASSERT(sizeof(secp521r1_musig_session) >= 398);
     memcpy(ptr, p521_musig_session_magic, 4); ptr += 4;
     p521_ge_to_bytes(ptr, &si->fin_nonce); ptr += 132;
     p521_scalar_get_b66(ptr, &si->noncecoef); ptr += 66;
     p521_scalar_get_b66(ptr, &si->challenge); ptr += 66;
-    p521_scalar_get_b66(ptr, &si->tweak_term);
+    p521_scalar_get_b66(ptr, &si->tweak_term); ptr += 66;
+    memcpy(ptr, si->pre_ctx_hash, 32); ptr += 32;
+    memcpy(ptr, si->bound_ctx_hash, 32);
 }
 
 static int p521_musig_session_load(const secp521r1_context *ctx, p521_musig_session_internal *si, const secp521r1_musig_session *session) {
@@ -143,8 +204,10 @@ static int p521_musig_session_load(const secp521r1_context *ctx, p521_musig_sess
 
     p521_scalar_set_b66(&si->noncecoef, ptr, &ov1); ptr += 66;
     p521_scalar_set_b66(&si->challenge, ptr, &ov2); ptr += 66;
-    p521_scalar_set_b66(&si->tweak_term, ptr, &ov3);
+    p521_scalar_set_b66(&si->tweak_term, ptr, &ov3); ptr += 66;
     ARG_CHECK(!ov1 && !ov2 && !ov3);
+    memcpy(si->pre_ctx_hash, ptr, 32); ptr += 32;
+    memcpy(si->bound_ctx_hash, ptr, 32);
     return 1;
 }
 
@@ -281,6 +344,7 @@ int secp521r1_musig_nonce_gen(const secp521r1_context *ctx, secp521r1_musig_secn
     ARG_CHECK(session_secrand32 != NULL);
     ARG_CHECK(seckey66 != NULL);
     ARG_CHECK(pubkey != NULL);
+    ARG_CHECK(msg != NULL || msglen == 0);
     /* msg != NULL requires keyagg_cache != NULL (no early-with-msg mode in libp521/v4). */
     ARG_CHECK(!(msg != NULL && keyagg_cache == NULL));
 
@@ -341,12 +405,22 @@ int secp521r1_musig_nonce_gen(const secp521r1_context *ctx, secp521r1_musig_secn
 
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (ok) {
+        unsigned char bound_mode = P521_MUSIG_BOUND_EARLY;
+        unsigned char bound_ctx_hash[32];
+        memset(bound_ctx_hash, 0, sizeof(bound_ctx_hash));
+        if (keyagg_cache != NULL && msg != NULL) {
+            bound_mode = P521_MUSIG_BOUND_MESSAGE;
+            p521_musig_ctx_hash(bound_ctx_hash, keyagg_cache, msg, msglen, 1);
+        } else if (keyagg_cache != NULL) {
+            bound_mode = P521_MUSIG_BOUND_PREPROCESSED;
+            p521_musig_ctx_hash(bound_ctx_hash, keyagg_cache, NULL, 0, 0);
+        }
         for (i = 0; i < 2; i++) {
             p521_ecmult_gen(&ctx->ecmult_gen_ctx, &rj[i], &k[i]);
             p521_ge_set_gej(&r[i], &rj[i]);
             secp521r1_declassify(ctx, &r[i], sizeof(r[i]));
         }
-        p521_musig_secnonce_save(secnonce, k, &pk);
+        p521_musig_secnonce_save(secnonce, k, &pk, bound_mode, bound_ctx_hash);
         p521_musig_pubnonce_save(pubnonce, r);
         /* Zero session_secrand32 on success so accidental buffer reuse fails closed! */
         secp256k1_memclear_explicit(session_secrand32, 32);
@@ -381,6 +455,7 @@ int secp521r1_musig_nonce_gen_counter(const secp521r1_context *ctx, secp521r1_mu
     ARG_CHECK(pubnonce != NULL);
     memset(pubnonce, 0, sizeof(*pubnonce));
     ARG_CHECK(keypair != NULL);
+    ARG_CHECK(msg != NULL || msglen == 0);
     ARG_CHECK(!(msg != NULL && keyagg_cache == NULL));
 
     if (!secp521r1_keypair_load(ctx, &sk, &pk, keypair)) {
@@ -497,6 +572,8 @@ int secp521r1_musig_nonce_process(const secp521r1_context *ctx, secp521r1_musig_
     p521_eckey_pubkey_serialize_packed(&si.fin_nonce, r_enc);
     p521_schnorr_challenge(&si.challenge, r_enc, q_enc, msg, msglen);
     p521_scalar_mul(&si.tweak_term, &si.challenge, &cache_i.tweak);
+    p521_musig_ctx_hash(si.pre_ctx_hash, keyagg_cache, NULL, 0, 0);
+    p521_musig_ctx_hash(si.bound_ctx_hash, keyagg_cache, msg, msglen, 1);
 
     p521_musig_session_save(session, &si);
     return 1;
@@ -508,12 +585,15 @@ int secp521r1_musig_partial_sign(const secp521r1_context *ctx, secp521r1_musig_p
     p521_musig_keyagg_cache_internal cache_i;
     p521_musig_session_internal si;
     secp521r1_musig_secnonce secnonce_copy;
+    unsigned char bound_mode = 0;
+    unsigned char bound_ctx_hash[32];
+    unsigned char cache_pre_hash[32];
     int ret = 0;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(secnonce != NULL);
-    /* Copy and IMMEDIATELY scrub caller's secnonce before any other checks so it
-     * can NEVER be reused even if another argument fails validation!
+    /* Copy and IMMEDIATELY scrub caller's secnonce before any other checks so
+     * this struct instance cannot be reused even if validation fails.
      * Define the zeroed struct so MSan under -DVERIFY permits inspecting the
      * invalidated secnonce if the caller checks or accidentally reuses it. */
     secnonce_copy = *secnonce;
@@ -544,7 +624,7 @@ int secp521r1_musig_partial_sign(const secp521r1_context *ctx, secp521r1_musig_p
         return 0;
     }
 
-    ret = p521_musig_secnonce_load(ctx, k, &secnonce_pk, &secnonce_copy);
+    ret = p521_musig_secnonce_load(ctx, k, &secnonce_pk, &bound_mode, bound_ctx_hash, &secnonce_copy);
     secp256k1_memclear_explicit(&secnonce_copy, sizeof(secnonce_copy));
     if (!ret) {
         return 0;
@@ -554,6 +634,20 @@ int secp521r1_musig_partial_sign(const secp521r1_context *ctx, secp521r1_musig_p
         !p521_musig_keyagg_cache_load(ctx, &cache_i, keyagg_cache) ||
         !p521_musig_session_load(ctx, &si, session) ||
         !p521_ge_eq_var(&pk, &secnonce_pk)) {
+        p521_scalar_clear(&sk);
+        p521_scalar_clear(&k[0]);
+        p521_scalar_clear(&k[1]);
+        return 0;
+    }
+
+    /* Verify that the full keyagg_cache (pks_hash, Q, second_pk, tweak) matches
+     * the session, and enforce authenticated bound/preprocessed commitments. */
+    p521_musig_ctx_hash(cache_pre_hash, keyagg_cache, NULL, 0, 0);
+    if (memcmp(cache_pre_hash, si.pre_ctx_hash, 32) != 0 ||
+        (bound_mode == P521_MUSIG_BOUND_PREPROCESSED &&
+         memcmp(bound_ctx_hash, si.pre_ctx_hash, 32) != 0) ||
+        (bound_mode == P521_MUSIG_BOUND_MESSAGE &&
+         memcmp(bound_ctx_hash, si.bound_ctx_hash, 32) != 0)) {
         p521_scalar_clear(&sk);
         p521_scalar_clear(&k[0]);
         p521_scalar_clear(&k[1]);

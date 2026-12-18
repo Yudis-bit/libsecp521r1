@@ -198,9 +198,11 @@ typedef struct secp521r1_silentpayments_found_output {
 
 /** Scan for Silent Payments transaction outputs.
  *
- *  Scanning is bounded by SECP521R1_SILENTPAYMENTS_RECIPIENT_GROUP_LIMIT (2323)
- *  outputs per transaction; if a transaction has more outputs, outputs beyond
- *  the limit are not scanned and may be missed.
+ *  All n_tx_outputs supplied in tx_outputs may be inspected; the derived tweak
+ *  counter k and maximum number of matched outputs recorded are bounded by
+ *  SECP521R1_SILENTPAYMENTS_RECIPIENT_GROUP_LIMIT (2323) per transaction (so
+ *  at most 2323 outputs belonging to this recipient can be matched in a single
+ *  transaction).
  *
  *  Returns: 1 if scanning succeeded, 0 on invalid arguments, invalid/corrupted
  *           prevouts_summary, invalid scan_key66, or invalid derived tweak.

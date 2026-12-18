@@ -2,8 +2,9 @@
 
 `p521/include/secp521r1_ellsq.h` implements **ElligatorSquared**
 ([Tibouchi 2014](https://eprint.iacr.org/2014/043)) over NIST P-521 (`secp521r1`),
-providing 132-byte public-key encodings that are computationally and statistically
-indistinguishable from uniformly random 132-byte strings, plus constant-time
+providing 132-byte public-key encodings that are computationally
+indistinguishable from uniformly random 132-byte strings (under a SHAKE256 PRF
+assumption with fresh randomness), plus constant-time
 x-only ECDH (`secp521r1_ellsq_xdh`).
 
 ## Why ElligatorSquared Instead of ElligatorSwift?
@@ -33,10 +34,12 @@ $F: \mathbb{F}_p \to E(\mathbb{F}_p)$ with $Z = -4$.
         and return `(u_bytes, v_bytes)`.
 
 3. **Indistinguishability & Constant-Time Guarantees:**
-   - Because each valid pair $(u, v)$ is output with equal probability $\frac{1}{4p}$
-     independent of preimage multiplicity, the encoding of a freshly generated
-     (ephemeral) public key has statistical distance $O(p^{-1/2}) \approx 2^{-260}$
-     from uniform over $\{0, 1\}^{1056}$.
+   - Under a SHAKE256 PRF assumption with fresh uniform 32-byte randomness, the
+     132-byte encoding of a freshly generated (ephemeral) public key is
+     computationally indistinguishable from uniform over $\{0, 1\}^{1056}$.
+     (In the idealized Tibouchi 2014 sampler with independent uniform random
+     coins rather than a 256-bit PRF seed, the statistical distance from uniform
+     is $O(p^{-1/2})$.)
    - `secp521r1_ellsq_create` computes $P = dG$ and absorbs `(seckey66, auxrnd32)` into
      SHAKE256 in constant time, declassifying only the resulting public point $P$ and
      finalized PRF sponge state. Passing `auxrnd32 == NULL` produces a deterministic

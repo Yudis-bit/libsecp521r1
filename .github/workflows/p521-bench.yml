@@ -36,10 +36,10 @@ jobs:
           CC=${{ matrix.compiler }} WIDEMUL=int64 SYMBOL_CHECK=yes bash p521/ci/ci.sh
           CC=${{ matrix.compiler }} WIDEMUL=int128_struct SYMBOL_CHECK=yes bash p521/ci/ci.sh
       - name: Run EXHAUSTIVE_TEST_ORDER (7/17/61 x 2 backends) & ASan/UBSan/libFuzzer
-        run: CC=${{ matrix.compiler }} bash p521/ci/check_fuzz_exhaustive.sh
+        run: STRICT_CI=1 CC=${{ matrix.compiler }} bash p521/ci/check_fuzz_exhaustive.sh
       - name: Verify byte-for-byte generator, table reproducibility & 3x Valgrind ctime
         if: matrix.compiler == 'gcc'
-        run: bash p521/ci/check_repro.sh
+        run: STRICT_CI=1 bash p521/ci/check_repro.sh
       - name: Run apples-to-apples verification & field benchmarks vs secp256k1
         run: CC=${{ matrix.compiler }} CFLAGS="-O3" bash p521/bench.sh
 

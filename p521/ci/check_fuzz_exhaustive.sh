@@ -6,6 +6,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+SKIPPED=""
 
 echo "=== [1/5] EXHAUSTIVE_TEST_ORDER (7, 17, 61) on default 64-bit field_9x58 ==="
 make -C p521 clean
@@ -34,8 +35,18 @@ echo "=== [5/5] Real clang libFuzzer smoke (-runs=5000) ==="
 if command -v clang >/dev/null 2>&1; then
     make -C p521 fuzz-libfuzzer
 else
+    if [ "${STRICT_CI:-0}" = "1" ]; then
+        make -C p521 clean
+        echo "FAIL: clang is required for libFuzzer smoke when STRICT_CI=1" >&2
+        exit 1
+    fi
     echo "clang not installed; skipping libFuzzer smoke"
+    SKIPPED="${SKIPPED} clang-libfuzzer"
 fi
 
 make -C p521 clean
-echo "check_fuzz_exhaustive: ALL EXHAUSTIVE & FUZZING CHECKS PASSED."
+if [ -n "$SKIPPED" ]; then
+    echo "check_fuzz_exhaustive: PASSED WITH SKIPS (${SKIPPED# })."
+else
+    echo "check_fuzz_exhaustive: ALL EXHAUSTIVE & FUZZING CHECKS PASSED."
+fi

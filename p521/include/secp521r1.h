@@ -13,7 +13,9 @@ extern "C" {
  *   arguments, then input arguments.
  * - Opaque data structures (secp521r1_pubkey, secp521r1_ecdsa_signature, etc.) are
  *   guaranteed not to contain pointers and may be copied or serialized via the
- *   dedicated parse/serialize APIs (not raw memcpy across versions/architectures).
+ *   dedicated parse/serialize APIs (not raw memcpy across versions/architectures),
+ *   WITH THE CRITICAL EXCEPTION of secp521r1_musig_secnonce, which MUST NEVER be
+ *   copied, serialized, or backed up (see secp521r1_musig.h).
  * - All public functions are co-includable and co-linkable with libsecp256k1. */
 
 /* Visibility and compiler attribute macros (co-includable with secp256k1.h). */

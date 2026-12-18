@@ -294,10 +294,6 @@ def load_ci_jobs(ci_yml_path, arch_filter="x86_64", include_sage=True,
                 "fi; "
                 "if grep -q '^fuzz-libfuzzer:' Makefile; then "
                 "  make B=build-fuzz-lf CC=clang fuzz-libfuzzer; "
-                "  for f in build-fuzz-lf/fuzz-lf/fuzz_*; do "
-                "    case \"$f\" in *.o) continue ;; esac; "
-                "    \"./$f\" -runs=1500 -max_total_time=5; "
-                "  done; "
                 "fi"
             ),
             "priority": JOB_PRIORITY["p521-fuzz-and-exhaustive"],
@@ -318,6 +314,7 @@ def load_ci_jobs(ci_yml_path, arch_filter="x86_64", include_sage=True,
                 "make B=build-ellonly P521_MODULES='-DENABLE_MODULE_ELLSQ' CFLAGS='-O2' build-ellonly/libsecp521r1.a build-ellonly/test_core build-ellonly/test_link && ./build-ellonly/test_link; "
                 "make B=build-ecdhrec P521_MODULES='-DENABLE_MODULE_ECDH -DENABLE_MODULE_RECOVERY' CFLAGS='-O2' build-ecdhrec/libsecp521r1.a build-ecdhrec/test_core build-ecdhrec/test_link && ./build-ecdhrec/test_link; "
                 "make B=build-sp P521_MODULES='-DENABLE_MODULE_EXTRAKEYS -DENABLE_MODULE_SILENTPAYMENTS' CFLAGS='-O2' build-sp/libsecp521r1.a build-sp/test_core build-sp/test_link && ./build-sp/test_link; "
+                "make B=build-musig P521_MODULES='-DENABLE_MODULE_EXTRAKEYS -DENABLE_MODULE_MUSIG' CFLAGS='-O2 -Werror' build-musig/libsecp521r1.a build-musig/test_core build-musig/test_link && ./build-musig/test_link; "
                 "make B=build-pre CFLAGS='-O2' precompute; "
                 "python3 tools/gen_curve.py; "
                 "python3 tools/gen_exhaustive_groups.py; "

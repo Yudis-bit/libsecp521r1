@@ -6,6 +6,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+SKIPPED=""
 
 echo "=== [1/7] Verifying vendored vector SHA-256 checksums ==="
 CHECKSUMS="$(grep -E '^[0-9a-f]{64}  ' p521/vectors/SOURCE || true)"
@@ -37,12 +38,14 @@ if [ -n "$(git status --porcelain -- p521/src/curves p521/src/testdata)" ]; then
 fi
 
 echo "=== [5/7] Re-running C precomputed table generators and checking git status/diff ==="
-make -C p521 precompute
+make -C p521 ECMULT_WINDOW_SIZE=13 precompute
 if [ -n "$(git status --porcelain -- p521/src/precomputed_ecmult.c p521/src/precomputed_ecmult_gen.c)" ]; then
+    make -C p521 clean
     echo "FAIL: precomputed tables drifted from precompute_ecmult*.c!" >&2
     git diff -- p521/src/precomputed_ecmult.c p521/src/precomputed_ecmult_gen.c
     exit 1
 fi
+make -C p521 clean
 
 echo "=== [6/7] Checking strict C89 and C++17 co-inclusion with secp256k1.h ==="
 cc -std=c89 -pedantic -Wall -Wextra -Werror -Iinclude -Ip521/include -x c - -fsyntax-only <<'EOF'
@@ -74,6 +77,13 @@ if command -v c++ >/dev/null 2>&1; then
 #include "secp521r1_ellsq.h"
 int main() { return 0; }
 EOF
+else
+    if [ "${STRICT_CI:-0}" = "1" ]; then
+        echo "FAIL: c++ is required when STRICT_CI=1" >&2
+        exit 1
+    fi
+    echo "c++ not installed; skipping C++17 co-inclusion check"
+    SKIPPED="${SKIPPED} c++17"
 fi
 
 echo "=== [7/7] Checking Valgrind ctime_tests across all 3 widemul backends ==="
@@ -89,7 +99,16 @@ if command -v valgrind >/dev/null 2>&1; then
     done
     make -C p521 clean
 else
+    if [ "${STRICT_CI:-0}" = "1" ]; then
+        echo "FAIL: valgrind is required when STRICT_CI=1" >&2
+        exit 1
+    fi
     echo "valgrind not installed; skipping 3x Valgrind ctime_tests"
+    SKIPPED="${SKIPPED} valgrind-ctime"
 fi
 
-echo "check_repro: ALL REPRODUCIBILITY, CO-INCLUSION, AND CTIME CHECKS PASSED."
+if [ -n "$SKIPPED" ]; then
+    echo "check_repro: PASSED WITH SKIPS (${SKIPPED# })."
+else
+    echo "check_repro: ALL REPRODUCIBILITY, CO-INCLUSION, AND CTIME CHECKS PASSED."
+fi

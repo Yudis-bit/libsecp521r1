@@ -307,7 +307,6 @@ def hd_child_priv(d: int, cc: bytes, index: int) -> Tuple[int, bytes]:
     else:
         pk_enc = encode_packed(point_mul(G, d))
         t, new_cc = hd_split("hd/normal", [cc, pk_enc, struct.pack(">I", index)])
-    assert t != 0
     child_d = (d + t) % N
     assert child_d != 0
     return child_d, new_cc
@@ -317,7 +316,6 @@ def hd_child_pub(pt: Point, cc: bytes, index: int) -> Tuple[Point, bytes]:
     assert index < (1 << 31)
     pk_enc = encode_packed(pt)
     t, new_cc = hd_split("hd/normal", [cc, pk_enc, struct.pack(">I", index)])
-    assert t != 0
     child_pt = point_add(pt, point_mul(G, t))
     assert child_pt is not None
     return child_pt, new_cc

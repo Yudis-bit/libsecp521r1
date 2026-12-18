@@ -220,7 +220,7 @@ static void run_field_tests(void) {
             CHECK((cmp1 == 0) == (cmp2 == 0));
         }
     }
-    /* 1b. High-divstep SafeGCD boundary vector mod p (1138 half-delta divsteps). */
+    /* 1b. High-divstep SafeGCD boundary vector mod p (1054 half-delta / 1138 full-delta divsteps). */
     {
         static const unsigned char hi_divsteps_p[66] = {
             0x00,0x17,0x0b,0x82,0xbd,0x30,0x8d,0xc6,0xee,0x3b,0x93,0x5c,0x55,0xe2,0x0f,0xad,
@@ -271,7 +271,7 @@ static void run_scalar_tests(void) {
         CHECK(memcmp(buf, vec->inv, 66) == 0);
     }
 
-    /* 1b. High-divstep SafeGCD boundary vector mod n (1129 half-delta divsteps). */
+    /* 1b. High-divstep SafeGCD boundary vector mod n (1057 half-delta / 1129 full-delta divsteps). */
     {
         static const unsigned char hi_divsteps_n[66] = {
             0x01,0xaa,0x10,0x5f,0x30,0xe4,0xbf,0x66,0xb1,0xe5,0x5f,0xe1,0xc6,0x1d,0xf7,0x57,

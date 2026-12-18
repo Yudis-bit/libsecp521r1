@@ -15,6 +15,8 @@ typedef struct {
     p521_scalar noncecoef; /* b */
     p521_scalar challenge; /* e */
     p521_scalar tweak_term; /* e * tweak_acc (mod n) */
+    unsigned char pre_ctx_hash[32];   /* H("musig/pre-ctx", [keyagg_cache->data]) */
+    unsigned char bound_ctx_hash[32]; /* H("musig/bound-ctx", [keyagg_cache->data, msg]) */
 } p521_musig_session_internal;
 
 #endif /* SECP521R1_MODULE_MUSIG_SESSION_H */

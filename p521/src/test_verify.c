@@ -545,6 +545,28 @@ static void test_silentpayments(const secp521r1_context *ctx) {
         CHECK(secp521r1_ec_pubkey_cmp(ctx, &chk1, &fo1.output) == 0);
     }
 
+    /* Verify scanning > RECIPIENT_GROUP_LIMIT (2323) outputs finds a match at index 2323. */
+    {
+        size_t n_big = (size_t)SECP521R1_SILENTPAYMENTS_RECIPIENT_GROUP_LIMIT + 1;
+        const secp521r1_pubkey **big_tx = (const secp521r1_pubkey **)malloc(n_big * sizeof(*big_tx));
+        secp521r1_silentpayments_found_output **big_fos = (secp521r1_silentpayments_found_output **)malloc(n_big * sizeof(*big_fos));
+        secp521r1_silentpayments_found_output fo_slot;
+        size_t bi;
+        uint32_t nf_big = 0;
+        CHECK(big_tx != NULL && big_fos != NULL);
+        for (bi = 0; bi < n_big - 1; bi++) {
+            big_tx[bi] = &pk_in1;
+            big_fos[bi] = &fo_slot;
+        }
+        big_tx[n_big - 1] = &out0;
+        big_fos[n_big - 1] = &fo_slot;
+        CHECK(secp521r1_silentpayments_recipient_scan_outputs(ctx, big_fos, &nf_big, big_tx, n_big, scan_sk, &ps, &spend_pk, NULL, NULL) == 1);
+        CHECK(nf_big == 1);
+        CHECK(secp521r1_ec_pubkey_cmp(ctx, &fo_slot.output, &out0) == 0);
+        free((void *)big_tx);
+        free(big_fos);
+    }
+
     /* Corrupted / tampered prevouts_summary MUST return 0 safely (no abort!). */
     bad_ps = ps; bad_ps.data[0] ^= 1;
     CHECK(secp521r1_silentpayments_recipient_scan_outputs(ctx, fos, &n_found, tx_outs, 2, scan_sk, &bad_ps, &spend_pk, NULL, NULL) == 0);
@@ -920,6 +942,111 @@ static void test_negative_and_boundary_apis(secp521r1_context *ctx) {
         ps_ser[65] ^= 0x01;
         CHECK(secp521r1_musig_partial_sig_parse(ctx, &psig_bad, ps_ser) == 1);
         CHECK(secp521r1_musig_partial_sig_verify(ctx, &psig_bad, &pn1, &pk1, &cache, &sess) == 0);
+
+        /* Bound & preprocessed MuSig2 nonce context enforcement (M-02):
+         * - Bound nonce for m1 MUST fail on m2 session and on tweaked roster session
+         * - Preprocessed nonce for cache MUST fail on tweaked roster, succeed on m2
+         * - Early nonce MUST fail on mismatched (cache, sess_tw) and succeed on matching (cache_tw, sess_tw)
+         * - Empty-message bound nonce ("", 0) MUST succeed on nonce_process(NULL, 0) session
+         * - Mutated second_pk or tweak in keyagg_cache (with same pks_hash & pk) MUST fail
+         * - Tampered bound_mode (downgrade 2 -> 0 or invalid mode 9) MUST fail MAC check + scrub
+         * - msg == NULL with msglen > 0 MUST trigger illegal_callback in nonce_gen / nonce_gen_counter */
+        {
+            unsigned char tw66[66], zsn[sizeof(secp521r1_musig_secnonce)];
+            secp521r1_musig_keyagg_cache cache_tw = cache, cache_mut;
+            secp521r1_musig_session sess_tw, sess_empty;
+            secp521r1_musig_secnonce sn_b, sn_pre_bad, sn_pre_ok, sn_early_bad, sn_early_ok;
+            secp521r1_musig_pubnonce pn_tmp;
+            secp521r1_musig_partial_sig ps_tmp;
+            const unsigned char empty_msg[1] = { 0 };
+            int musig_illegal_cnt = 0;
+
+            memset(zsn, 0, sizeof(zsn));
+            set_small_be66(tw66, 0x77U);
+            CHECK(secp521r1_musig_pubkey_ec_tweak_add(ctx, &tweaked_pk, &cache_tw, tw66) == 1);
+            CHECK(secp521r1_musig_nonce_process(ctx, &sess_tw, &aggn, m1, sizeof(m1), &cache_tw, NULL) == 1);
+            CHECK(secp521r1_musig_nonce_process(ctx, &sess_empty, &aggn, NULL, 0, &cache, NULL) == 1);
+
+            /* Bound nonce for (cache, m1) rejected on (cache, m2), and secnonce is scrubbed. */
+            memset(r1, 0x33, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, m1, sizeof(m1), &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache, &sess_other) == 0);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            /* Bound nonce for (cache, m1) rejected on tweaked (cache_tw, m1). */
+            memset(r1, 0x34, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, m1, sizeof(m1), &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache_tw, &sess_tw) == 0);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            /* Preprocessed nonce for cache rejected on tweaked cache_tw, accepted on (cache, m2). */
+            memset(r1, 0x35, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_pre_bad, &pn_tmp, r1, sk1, &pk1, NULL, 0, &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_pre_bad, &kp1, &cache_tw, &sess_tw) == 0);
+            memset(r1, 0x36, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_pre_ok, &pn_tmp, r1, sk1, &pk1, NULL, 0, &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_pre_ok, &kp1, &cache, &sess_other) == 1);
+
+            /* Early nonce rejected when keyagg_cache doesn't match session, accepted when matching. */
+            memset(r1, 0x37, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_early_bad, &pn_tmp, r1, sk1, &pk1, NULL, 0, NULL) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_early_bad, &kp1, &cache, &sess_tw) == 0);
+            memset(r1, 0x38, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_early_ok, &pn_tmp, r1, sk1, &pk1, NULL, 0, NULL) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_early_ok, &kp1, &cache_tw, &sess_tw) == 1);
+
+            /* Empty-message bound nonce (non-NULL ptr, msglen == 0) matches nonce_process(NULL, 0)
+             * and is rejected on non-empty message session. */
+            memset(r1, 0x39, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, empty_msg, 0, &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache, &sess_empty) == 1);
+            memset(r1, 0x3a, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, empty_msg, 0, &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache, &sess) == 0);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            /* Full keyagg_cache binding: mutating only second_pk (offset 136) or tweak (offset 332)
+             * while leaving pk and pks_hash identical MUST be rejected. */
+            cache_mut = cache;
+            memcpy(&cache_mut.data[136], &cache.data[4], 132); /* valid curve point != pk2 */
+            memset(r1, 0x3b, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, m1, sizeof(m1), &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache_mut, &sess) == 0);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            cache_mut = cache;
+            memcpy(&cache_mut.data[332], tw66, 66); /* valid non-zero tweak < n */
+            memset(r1, 0x3c, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, m1, sizeof(m1), &cache) == 1);
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache_mut, &sess) == 0);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            /* Tampered bound_mode (downgrade 2 -> 0 or out-of-range mode 9) and invalid
+             * (NULL, msglen > 0) arguments MUST trigger illegal_callback and fail closed. */
+            secp521r1_context_set_illegal_callback(ctx, counting_illegal_cb, &musig_illegal_cnt);
+
+            memset(r1, 0x3d, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, m1, sizeof(m1), &cache) == 1);
+            sn_b.data[268] = 0; /* attempt downgrade from BOUND_MESSAGE to BOUND_EARLY */
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache, &sess_other) == 0);
+            CHECK(musig_illegal_cnt == 1);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            memset(r1, 0x3e, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, m1, sizeof(m1), &cache) == 1);
+            sn_b.data[268] = 9; /* out-of-range mode byte (triggers MAC rejection before range check) */
+            CHECK(secp521r1_musig_partial_sign(ctx, &ps_tmp, &sn_b, &kp1, &cache, &sess) == 0);
+            CHECK(musig_illegal_cnt == 2);
+            CHECK(memcmp(&sn_b, zsn, sizeof(zsn)) == 0);
+
+            memset(r1, 0x3f, 32);
+            CHECK(secp521r1_musig_nonce_gen(ctx, &sn_b, &pn_tmp, r1, sk1, &pk1, NULL, 1, &cache) == 0);
+            CHECK(musig_illegal_cnt == 3);
+            CHECK(secp521r1_musig_nonce_gen_counter(ctx, &sn_b, &pn_tmp, 1, &kp1, NULL, 1, &cache, NULL) == 0);
+            CHECK(musig_illegal_cnt == 4);
+
+            secp521r1_context_set_illegal_callback(ctx, NULL, NULL);
+        }
 
         /* Adaptor adapt: s = z + t == 0 (mod n) is valid in Schnorr (0 <= s < n),
          * while overflowing z >= n or invalid adaptor secret MUST fail and zero out_sig! */

@@ -82,7 +82,7 @@ def check_archive_exports(nm_bin, lib):
         sym_type, sym_name = parts[-2], parts[-1]
         if len(sym_type) != 1 or not ("A" <= sym_type <= "Z"):
             continue
-        if sym_name.startswith(".refptr.") or "__x86.get_pc_thunk." in sym_name:
+        if sym_name.startswith(".refptr.") or re.match(r"^_?__odr_asan(\.|_gen_)", sym_name) or "__x86.get_pc_thunk." in sym_name:
             continue
         norm = sym_name[1:] if (sym_name.startswith("_secp521r1_") or sym_name.startswith("_p521_")) else sym_name
         if norm in internal_tables:

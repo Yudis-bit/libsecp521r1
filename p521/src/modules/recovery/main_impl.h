@@ -114,10 +114,8 @@ int secp521r1_ecdsa_sign_recoverable(const secp521r1_context *ctx, secp521r1_ecd
     ARG_CHECK(seckey66 != NULL);
 
     ret = secp521r1_ecdsa_sign_inner(ctx, &r, &s, &recid, msghash64, seckey66, noncefp, noncedata);
+    /* r, s, and recid are already zeroed in constant time on failure, so save writes all zeros without branching. */
     secp521r1_ecdsa_recoverable_signature_save(signature, &r, &s, recid);
-    if (!ret) {
-        memset(signature, 0, sizeof(*signature));
-    }
     p521_scalar_clear(&r);
     p521_scalar_clear(&s);
     return ret;

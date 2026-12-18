@@ -178,9 +178,11 @@ int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *c
     }
     p521_shake256_v4_finish(&st, stream, 130);
 
+    /* Per Roasbeef libp521/v4 HD spec, t == 0 is permitted (key unchanged while
+     * chain code and child metadata advance); only a zero child key is invalid. */
     p521_scalar_set_b66_wide(&t, stream);
     p521_scalar_add(&child_d, &d, &t);
-    ok = (int)(!p521_scalar_is_zero(&t)) & (int)(!p521_scalar_is_zero(&child_d));
+    ok = (int)(!p521_scalar_is_zero(&child_d));
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (ok) {
         memcpy(out.data, p521_hd_header_priv, 7);
@@ -231,9 +233,10 @@ int secp521r1_hd_derive_pub(const secp521r1_context *ctx, secp521r1_hd_xpub *chi
     p521_shake256_v4_write_frame(&st, idx_be, 4);
     p521_shake256_v4_finish(&st, stream, 130);
 
+    /* Per Roasbeef libp521/v4 HD spec, t == 0 is permitted; only an infinite child fails. */
     p521_scalar_set_b66_wide(&t, stream);
     child_p = p;
-    if (p521_scalar_is_zero(&t) || !p521_eckey_pubkey_tweak_add(&child_p, &t)) {
+    if (!p521_eckey_pubkey_tweak_add(&child_p, &t)) {
         memset(child, 0, sizeof(*child));
         secp256k1_memclear_explicit(stream, sizeof(stream));
         return 0;

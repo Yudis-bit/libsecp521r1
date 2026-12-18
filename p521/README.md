@@ -53,9 +53,9 @@ All 10 public C89/C++ headers live in `p521/include/`:
 | `secp521r1_extrakeys.h` | Full `(x, y)` keypairs & additive tweaking |
 | `secp521r1_hd.h` | Roasbeef `libp521/v4` HD derivation (64B chaincode, 146B extended keys, `hd/id`; see [doc/hd.md](doc/hd.md)) |
 | `secp521r1_schnorrsig.h` | Roasbeef `libp521/v4` `packed66` Schnorr (2D Antipa fast verify) & Adaptor signatures (`presign`/`preverify`/`adapt`/`extract`) |
-| `secp521r1_musig.h` | Roasbeef `libp521/v4` MuSig2 (bound/preprocessed/early nonces, additive tweaking, optional adaptor, immediate `secnonce` zeroization; see [doc/musig.md](doc/musig.md)) |
+| `secp521r1_musig.h` | Roasbeef `libp521/v4` MuSig2 (bound/preprocessed/early nonces with context binding, additive tweaking, optional adaptor, best-effort `secnonce` scrubbing — **NEVER copy**; see [doc/musig.md](doc/musig.md)) |
 | `secp521r1_silentpayments.h` | BIP 352-style Silent Payments over full `(x, y)` `packed66` keys (see [doc/silentpayments.md](doc/silentpayments.md)) |
-| `secp521r1_ellsq.h` | 132-byte uniform ElligatorSquared over RFC 9380 Simplified SWU ($Z = -4$) & constant-time `ellsq_xdh` (see [doc/ellsq.md](doc/ellsq.md)) |
+| `secp521r1_ellsq.h` | 132-byte computationally indistinguishable ElligatorSquared over RFC 9380 Simplified SWU ($Z = -4$) & constant-time `ellsq_xdh` (see [doc/ellsq.md](doc/ellsq.md)) |
 
 ## Security Highlights
 
@@ -115,19 +115,20 @@ The table below reports **per-function compiled stack frames** (`gcc -O2
 For constrained MCUs and hardware wallets (e.g., 16 KB thread stacks and tight
 flash budgets), compile with `-DP521_WINDOW_A=4` (valid range `2..6`; `2` cuts
 `p521_ecmult` to `2.3 KB`). To also shrink the precomputed verification `G`
-table in flash, pass `ECMULT_WINDOW_SIZE` **consistently** when regenerating
-and in every subsequent build:
+table in flash without modifying tracked sources, pass `ECMULT_WINDOW_SIZE`
+directly to `make` (any non-default window automatically generates its matching
+table into `$(B)/precomputed_ecmult.c`):
 
 ```sh
-make -C p521 clean
-make -C p521 ECMULT_WINDOW_SIZE=4 precompute
-make -C p521 ECMULT_WINDOW_SIZE=4 CFLAGS="-O2 -DP521_WINDOW_A=4" check
+make -C p521 B=build-emb ECMULT_WINDOW_SIZE=4 CFLAGS="-O2 -DP521_WINDOW_A=4" check
 ```
 
-> **Note:** `make precompute` overwrites the tracked `p521/src/precomputed_ecmult.c`
-> (default `ECMULT_WINDOW_SIZE=13`), which will intentionally differ from
-> `p521/ci/check_repro.sh`. For out-of-tree builds, invoke
-> `./build/precompute_ecmult /path/to/custom_precomputed_ecmult.c` directly.
+> **Note:** `make precompute` regenerates the tracked `src/precomputed_ecmult*.c`
+> only at the default `ECMULT_WINDOW_SIZE=13`; for non-default windows it writes
+> only to `$(B)/precomputed_ecmult.c` so tracked sources remain untouched. When
+> linking `precomputed_ecmult.o` manually outside `Makefile`, pass the same
+> `-DECMULT_WINDOW_SIZE=<w>` to both `precompute_ecmult` and every translation
+> unit (`./build/precompute_ecmult /path/to/table.c`).
 
 ## Credits & Acknowledgments
 

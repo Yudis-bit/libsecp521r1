@@ -523,12 +523,19 @@ static int secp521r1_ecdsa_sign_inner(const secp521r1_context *ctx, p521_scalar 
     unsigned char nonce66[66];
     unsigned int count = 0;
 
+    /* Default initialization here is important so we won't pass uninit values to cmov at the end. */
+    *r = p521_scalar_zero;
+    *s = p521_scalar_zero;
+    if (recid != NULL) {
+        *recid = 0;
+    }
+
     if (noncefp == NULL) {
         noncefp = secp521r1_nonce_function_default;
     }
 
+    /* Fail if the secret key is invalid (without declassifying is_sec_valid). */
     is_sec_valid = p521_scalar_set_b66_seckey(&sec, seckey66);
-    /* Fail cleanly if seckey is invalid (constant time in seckey via declassify). */
     p521_scalar_cmov(&sec, &p521_scalar_one, !is_sec_valid);
     p521_msghash64_to_scalar(&msg, msg64);
 
@@ -546,17 +553,19 @@ static int secp521r1_ecdsa_sign_inner(const secp521r1_context *ctx, p521_scalar 
         count++;
     }
 
+    /* Match upstream libsecp256k1: do not declassify is_sec_valid (and therefore
+     * the range of seckey); clear outputs via constant-time cmov instead. */
     ret &= is_sec_valid;
-    secp521r1_declassify(ctx, &ret, sizeof(ret));
-    if (!ret) {
-        p521_scalar_set_int(r, 0);
-        p521_scalar_set_int(s, 0);
-        if (recid != NULL) *recid = 0;
-    }
     secp256k1_memclear_explicit(nonce66, sizeof(nonce66));
     p521_scalar_clear(&msg);
     p521_scalar_clear(&non);
     p521_scalar_clear(&sec);
+    p521_scalar_cmov(r, &p521_scalar_zero, !ret);
+    p521_scalar_cmov(s, &p521_scalar_zero, !ret);
+    if (recid != NULL) {
+        const int zero = 0;
+        secp256k1_int_cmov(recid, &zero, !ret);
+    }
     return ret;
 }
 
@@ -571,10 +580,8 @@ int secp521r1_ecdsa_sign(const secp521r1_context *ctx, secp521r1_ecdsa_signature
     ARG_CHECK(seckey66 != NULL);
 
     ret = secp521r1_ecdsa_sign_inner(ctx, &r, &s, NULL, msghash64, seckey66, noncefp, noncedata);
+    /* r and s are already zeroed in constant time on failure, so save writes all zeros without branching. */
     secp521r1_ecdsa_signature_save(signature, &r, &s);
-    if (!ret) {
-        memset(signature, 0, sizeof(*signature));
-    }
     p521_scalar_clear(&r);
     p521_scalar_clear(&s);
     return ret;
@@ -819,6 +826,70 @@ int secp521r1_sha512(const secp521r1_context *ctx, unsigned char *out64, const u
 
 #ifdef ENABLE_MODULE_HD
 # include "modules/hd/main_impl.h"
+#endif
+
+#if defined(ENABLE_MODULE_SCHNORRSIG) && !defined(ENABLE_MODULE_EXTRAKEYS)
+# error "ENABLE_MODULE_SCHNORRSIG requires ENABLE_MODULE_EXTRAKEYS"
+#endif
+
+#if defined(ENABLE_MODULE_MUSIG) && !defined(ENABLE_MODULE_EXTRAKEYS)
+# error "ENABLE_MODULE_MUSIG requires ENABLE_MODULE_EXTRAKEYS"
+#endif
+
+#if defined(ENABLE_MODULE_SILENTPAYMENTS) && !defined(ENABLE_MODULE_EXTRAKEYS)
+# error "ENABLE_MODULE_SILENTPAYMENTS requires ENABLE_MODULE_EXTRAKEYS"
+#endif
+
+#if defined(ENABLE_MODULE_SCHNORRSIG) || defined(ENABLE_MODULE_MUSIG)
+static void p521_schnorr_challenge(p521_scalar *e, const unsigned char *r_enc66, const unsigned char *pk_enc66, const unsigned char *msg, size_t msglen) {
+    p521_shake256 st;
+    unsigned char buf[66];
+    p521_shake256_v4_init(&st, "schnorr/challenge", 17, 66);
+    p521_shake256_v4_write_frame(&st, r_enc66, 66);
+    p521_shake256_v4_write_frame(&st, pk_enc66, 66);
+    p521_shake256_v4_write_frame(&st, msg, msglen);
+    p521_shake256_v4_finish(&st, buf, 66);
+    p521_scalar_set_b66_wide(e, buf);
+    secp256k1_memclear_explicit(buf, sizeof(buf));
+}
+
+/* Shared verification core for R_eff + e*P - s*G == O using 2D Antipa Half-GCD (<= 262 doublings). */
+static int p521_schnorr_verify_equation(const p521_ge *R_eff, const p521_ge *P, const p521_scalar *e, const p521_scalar *s) {
+    p521_gej rj;
+
+    if (R_eff->infinity || P->infinity) {
+        return 0;
+    }
+
+#ifndef EXHAUSTIVE_TEST_ORDER
+    {
+        p521_scalar u, v, w;
+        int u_neg = 0;
+        if (!p521_scalar_is_zero(e) && p521_scalar_half_gcd(&u, &u_neg, &v, e)) {
+            /* v * R_eff + (+-u) * P + (-v * s) * G == O (exact equivalence since 0 < v < n, prime n). */
+            p521_scalar_mul(&w, &v, s);
+            p521_scalar_negate(&w, &w);
+            p521_ecmult_verify_antipa(&rj, R_eff, &v, P, &u, u_neg, &w);
+            return p521_gej_is_infinity(&rj);
+        }
+    }
+#endif
+
+    /* Fallback (e == 0 or exhaustive test order): s*G - e*P == R_eff. */
+    {
+        p521_scalar neg_e;
+        p521_gej pj;
+        p521_ge got;
+        p521_scalar_negate(&neg_e, e);
+        p521_gej_set_ge(&pj, P);
+        p521_ecmult(&rj, &pj, &neg_e, s);
+        if (p521_gej_is_infinity(&rj)) {
+            return 0;
+        }
+        p521_ge_set_gej_var(&got, &rj);
+        return p521_ge_eq_var(&got, R_eff);
+    }
+}
 #endif
 
 #ifdef ENABLE_MODULE_SCHNORRSIG

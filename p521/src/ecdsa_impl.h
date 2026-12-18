@@ -195,7 +195,7 @@ static int p521_ecdsa_sig_sign(const p521_ecmult_gen_context *ctx, p521_scalar *
     p521_fe_get_bytes(b, &r.x);
     p521_scalar_set_b66(sigr, b, &overflow);
     if (recid != NULL) {
-        *recid = (overflow ? 2 : 0) | (p521_fe_is_odd(&r.y) ? 1 : 0);
+        *recid = (overflow << 1) | p521_fe_is_odd(&r.y);
     }
     p521_scalar_mul(&n, sigr, seckey);
     p521_scalar_add(&n, &n, message);

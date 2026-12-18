@@ -40,7 +40,8 @@ for all $K \ge j$.
 recurrence against `hddivstep` on boundary and Fibonacci-like P-521 inputs; the
 compiled C `divsteps_59` / `divsteps_30` implementations (including modular limb
 shifts and per-step `VERIFY_CHECK` invariants) are exercised directly by
-`test_core_verify` (`-DVERIFY`, including 1138/1129-divstep adversarial vectors).
+`test_core_verify` (`-DVERIFY`, including high-divstep adversarial vectors:
+`1054`/`1057` half-delta, `1138`/`1129` full-delta).
 
 ## 2. Invariant Convex-Hull Contraction Proof
 

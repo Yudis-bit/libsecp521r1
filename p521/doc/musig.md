@@ -41,8 +41,32 @@ against vendored `session.txt`, `preprocess.txt`, and `tweaked.txt` vectors).
     BIP 327 infinity sentinel), on NIST P-521 `(0, sqrt(b))` **is** a valid curve point whose
     `packed66` encoding is `0x00*66`. Accordingly, `libp521/v4` `aggnonce` components and
     effective `R` must be non-infinity points.
-- **Immediate `secnonce` scrubbing:** `secp521r1_musig_partial_sign` unconditionally
-  zeros `secnonce` (via `secp256k1_memclear_explicit`) before all other argument checks,
-  making accidental nonce reuse impossible.
+- **Best-effort `secnonce` scrubbing, authenticated context binding & MUST NOT copy rule:**
+  `secp521r1_musig_partial_sign` unconditionally zeroes the passed `secnonce`
+  struct instance (via `secp256k1_memclear_explicit`) before validating other
+  arguments, verifies a 16-byte SHAKE256 integrity MAC over `(magic, k1, k2, pk,
+  mode, ctx_hash)` (with versioned magic bytes for the pre-release 317-byte
+  `secnonce` and 398-byte `session` layouts), and verifies that bound/preprocessed
+  commitments over the full `keyagg_cache` (and `msg` in bound mode) match the
+  `session`. **CRITICAL:** scrubbing cannot invalidate any copy made by the
+  caller, and adaptor points / aggregate nonces are not inputs to `nonce_gen`
+  (so context binding does **not** prevent key recovery if a copied `secnonce`
+  is reused with a different adaptor point or aggregate nonce). Therefore
+  `secp521r1_musig_secnonce` MUST NEVER be copied, serialized, or backed up.
+  Note also that `msg != NULL && msglen == 0` selects bound mode for the empty
+  message, whereas `msg == NULL && msglen == 0` selects preprocessed/early mode
+  (`msg == NULL && msglen != 0` is rejected).
+- **Low-level API vs. stateful session wrappers:** Wire formats and transcript
+  derivations match Roasbeef's `libp521/v4` `packed66` specification bit-for-bit,
+  while the C API mirrors upstream `libsecp256k1`'s stateless low-level model:
+  - `secp521r1_musig_nonce_agg` sums the supplied pubnonces without stateful
+    per-signer deduplication (callers enforcing one nonce pair per signer must
+    track signer slots at the session layer).
+  - `secp521r1_musig_partial_sig_agg` returning `1` means ONLY that parsing and
+    addition succeeded — callers MUST verify every individual share with
+    `secp521r1_musig_partial_sig_verify` (required in MuSig-only builds without
+    `ENABLE_MODULE_SCHNORRSIG`), or when `ENABLE_MODULE_SCHNORRSIG` is enabled,
+    verify the final signature with `secp521r1_schnorrsig_verify` /
+    `secp521r1_adaptor_preverify`.
 - **Adaptor signatures:** `secp521r1_musig_nonce_process` accepts an optional
   adaptor point `T` (`R_eff = R + T`, `e = H("schnorr/challenge", [packed66(R_eff), packed66(Q), msg])`).

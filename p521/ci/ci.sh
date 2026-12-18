@@ -124,9 +124,28 @@ p521_compile $P521_ALL_CFLAGS $P521_DEFS $P521_INC -c src/precomputed_ecmult.c -
 p521_compile $P521_ALL_CFLAGS $P521_DEFS $P521_INC -c src/precomputed_ecmult_gen.c -o "$B/precomputed_ecmult_gen.o"
 "$P521_AR" rcs "$B/libsecp521r1.a" "$B/secp521r1.o" "$B/precomputed_ecmult.o" "$B/precomputed_ecmult_gen.o"
 
-# When upstream matrix tests minimal-modules builds, also verify core-only (0 modules) compilation.
-if [ "${ECDH:-yes}" = "no" ]; then
-    p521_compile $P521_ALL_CFLAGS -DECMULT_WINDOW_SIZE=13 $P521_INC -c src/secp521r1.c -o "$B/secp521r1_coreonly.o"
+# When upstream matrix disables any module, verify P-521 compiles cleanly with that
+# reduced module subset (respecting EXTRAKEYS dependency for SCHNORRSIG/MUSIG/SILENTPAYMENTS).
+SUBSET_MODS="-DENABLE_MODULE_HD"
+SUBSET_TRIGGERED="no"
+[ "${ECDH:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_ECDH" || SUBSET_TRIGGERED="yes"
+[ "${RECOVERY:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_RECOVERY" || SUBSET_TRIGGERED="yes"
+[ "${EXTRAKEYS:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_EXTRAKEYS" || SUBSET_TRIGGERED="yes"
+[ "${SCHNORRSIG:-yes}" = "no" ] && SUBSET_TRIGGERED="yes"
+[ "${MUSIG:-yes}" = "no" ] && SUBSET_TRIGGERED="yes"
+[ "${SILENTPAYMENTS:-yes}" = "no" ] && SUBSET_TRIGGERED="yes"
+if [ "${EXTRAKEYS:-yes}" != "no" ]; then
+    [ "${SCHNORRSIG:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_SCHNORRSIG"
+    [ "${MUSIG:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_MUSIG"
+    [ "${SILENTPAYMENTS:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_SILENTPAYMENTS"
+fi
+[ "${ELLSWIFT:-yes}" != "no" ] && SUBSET_MODS="$SUBSET_MODS -DENABLE_MODULE_ELLSQ" || SUBSET_TRIGGERED="yes"
+if [ "$SUBSET_TRIGGERED" = "yes" ]; then
+    echo "p521/ci/ci.sh: verifying reduced-module compilation ($SUBSET_MODS)"
+    p521_compile $P521_ALL_CFLAGS -DECMULT_WINDOW_SIZE=13 $SUBSET_MODS $P521_INC -c src/secp521r1.c -o "$B/secp521r1_subset.o"
+    if [ "${ECDH:-yes}" = "no" ]; then
+        p521_compile $P521_ALL_CFLAGS -DECMULT_WINDOW_SIZE=13 $P521_INC -c src/secp521r1.c -o "$B/secp521r1_coreonly.o"
+    fi
 fi
 
 if [ "$SYMBOL_CHECK" = "yes" ] && [ "$CXX_MODE" = "no" ] && [ "$SAN_ACTIVE" = "no" ]; then

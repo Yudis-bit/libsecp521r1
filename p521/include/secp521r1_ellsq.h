@@ -20,8 +20,10 @@ extern "C" {
  *  p = 2^521 - 1 to P = SSWU(u) + SSWU(v). Because p = 2^521 - 1 divides
  *  2^528 - 128 cleanly, uniformly lifting v in [0, p-1] to v + k*p for uniform
  *  k in [0, 127] produces 132-byte encodings of freshly generated (ephemeral)
- *  public keys that are indistinguishable from uniformly random 132-byte
- *  strings up to statistical distance O(p^(-1/2)) ~ 2^-260.
+ *  public keys that are computationally indistinguishable from uniformly random
+ *  132-byte strings under a SHAKE256 PRF assumption when supplied with fresh
+ *  uniform 32-byte randomness (in the idealized Tibouchi sampler with
+ *  independent uniform random coins, the statistical distance is O(p^(-1/2))).
  *
  *  See p521/doc/ellsq.md for the full mathematical specification.
  */

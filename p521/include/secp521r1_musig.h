@@ -21,8 +21,20 @@ typedef struct {
     unsigned char data[398];
 } secp521r1_musig_keyagg_cache;
 
+/* Opaque MuSig2 secret nonce (contains secret scalars k1, k2, signer pubkey,
+ * authenticated nonce-mode context binding, and integrity MAC).
+ * Pre-release struct layout: 317 bytes (not binary-compatible with earlier
+ * 268-byte drafts; internal magic versioned accordingly).
+ *
+ * SECURITY WARNING:
+ *   Unlike other opaque structs in this library, secp521r1_musig_secnonce
+ *   MUST NEVER be copied, serialized, or backed up (including by C struct
+ *   assignment or memcpy). secp521r1_musig_partial_sign scrubs only the
+ *   specific struct instance passed to it; signing across sessions with any
+ *   retained copy of the same secnonce exposes the signer's long-term private
+ *   key via linear-system key recovery! */
 typedef struct {
-    unsigned char data[268];
+    unsigned char data[317];
 } secp521r1_musig_secnonce;
 
 typedef struct {
@@ -33,8 +45,11 @@ typedef struct {
     unsigned char data[268];
 } secp521r1_musig_aggnonce;
 
+/* Opaque MuSig2 session state.
+ * Pre-release struct layout: 398 bytes (not binary-compatible with earlier
+ * 334-byte drafts; internal magic versioned accordingly). */
 typedef struct {
-    unsigned char data[334];
+    unsigned char data[398];
 } secp521r1_musig_session;
 
 typedef struct {
@@ -108,11 +123,20 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_pubkey_ec_tweak_a
 
 /* Generate a MuSig2 secret/public nonce pair in one of the three libp521/v4 modes:
  * - Bound (known roster + msg):       keyagg_cache != NULL && msg != NULL -> musig/nonce{1,2}
+ *   (binds secnonce to the full keyagg_cache and msg; partial_sign rejects mismatches.
+ *    Note: msg != NULL with msglen == 0 selects bound mode for the empty message;
+ *    msg == NULL with msglen != 0 is rejected as an illegal argument.)
  * - Preprocessed (known roster only): keyagg_cache != NULL && msg == NULL -> musig/pre/nonce{1,2}
+ *   (binds secnonce to the full keyagg_cache; partial_sign rejects a different roster/tweak)
  * - Early-reserved (before roster):   keyagg_cache == NULL && msg == NULL -> musig/early/nonce{1,2}
  *
+ * NOTE: Adaptor points and aggregate nonces are not inputs to nonce_gen and are
+ * NOT bound by these context hashes; reusing a copied secnonce across different
+ * adaptor points or aggregate nonces still exposes the private key. NEVER copy,
+ * serialize, or back up the output secnonce.
+ *
  * session_secrand32 MUST be fresh uniform randomness (32 bytes, all-zero rejected).
- * On success, session_secrand32 is unconditionally zeroed to prevent accidental reuse. */
+ * On success, session_secrand32 is unconditionally zeroed to help prevent accidental reuse. */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_nonce_gen(
     const secp521r1_context *ctx,
     secp521r1_musig_secnonce *secnonce,
@@ -141,7 +165,10 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_nonce_gen_counter
     const unsigned char *extra_input32
 ) SECP521R1_ARG_NONNULL(1) SECP521R1_ARG_NONNULL(2) SECP521R1_ARG_NONNULL(3) SECP521R1_ARG_NONNULL(5);
 
-/* Aggregate participant pubnonces into aggnonce (U = sum R_{i,1}, V = sum R_{i,2}). */
+/* Aggregate participant pubnonces into aggnonce (U = sum R_{i,1}, V = sum R_{i,2}).
+ * Low-level upstream-compatible summation: does not perform stateful per-signer
+ * deduplication (callers enforcing Roasbeef's one-pair-per-signer registration
+ * rule must track signer slots at the session layer). */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_nonce_agg(
     const secp521r1_context *ctx,
     secp521r1_musig_aggnonce *aggnonce,
@@ -161,7 +188,14 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_nonce_process(
     const secp521r1_pubkey *adaptor
 ) SECP521R1_ARG_NONNULL(1) SECP521R1_ARG_NONNULL(2) SECP521R1_ARG_NONNULL(3) SECP521R1_ARG_NONNULL(6);
 
-/* Create a partial signature. ALWAYS zeroes secnonce to prevent catastrophic nonce reuse! */
+/* Create a partial signature.
+ *
+ * Best-effort scrubbing unconditionally zeros the passed secnonce struct instance
+ * before validating other arguments, AND enforces bound/preprocessed context
+ * hashes (rejecting a mismatched message or keyagg_cache/tweak). However,
+ * scrubbing CANNOT invalidate any copy made by the caller: NEVER copy, serialize,
+ * or back up secnonce, as reusing a copied secnonce across sessions leaks the
+ * signer's private key. */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_partial_sign(
     const secp521r1_context *ctx,
     secp521r1_musig_partial_sig *partial_sig,
@@ -181,7 +215,13 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_partial_sig_verif
     const secp521r1_musig_session *session
 ) SECP521R1_ARG_NONNULL(1) SECP521R1_ARG_NONNULL(2) SECP521R1_ARG_NONNULL(3) SECP521R1_ARG_NONNULL(4) SECP521R1_ARG_NONNULL(5) SECP521R1_ARG_NONNULL(6);
 
-/* Aggregate partial signatures into a 132-byte libp521/v4 Schnorr (or adaptor pre-) signature. */
+/* Aggregate partial signatures into a 132-byte libp521/v4 Schnorr (or adaptor pre-) signature.
+ *
+ * IMPORTANT: Returning 1 means ONLY that parsing and scalar addition succeeded;
+ * it does NOT imply that the resulting signature is valid! Callers MUST verify
+ * every partial signature with secp521r1_musig_partial_sig_verify, or (when
+ * ENABLE_MODULE_SCHNORRSIG is enabled) verify the final signature with
+ * secp521r1_schnorrsig_verify / secp521r1_adaptor_preverify. */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_musig_partial_sig_agg(
     const secp521r1_context *ctx,
     unsigned char *sig132,

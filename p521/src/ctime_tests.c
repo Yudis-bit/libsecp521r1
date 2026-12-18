@@ -440,8 +440,10 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         /* 10. Invalid-secret constant-time rejection paths (0, exact n, 0xff^66). */
         {
             unsigned char bad_keys[3][66];
+            unsigned char z133[133];
             p521_scalar n_m1;
             int bidx;
+            memset(z133, 0, sizeof(z133));
             memset(bad_keys[0], 0, 66); /* 0 */
             p521_scalar_negate(&n_m1, &p521_scalar_one);
             p521_scalar_get_b66(bad_keys[1], &n_m1);
@@ -486,13 +488,19 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
                 SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
                 CHECK(ret == 0);
 
+                memset(&bad_sig, 0x55, sizeof(bad_sig));
                 ret = secp521r1_ecdsa_sign(ctx, &bad_sig, msg64, bad_keys[bidx], NULL, NULL);
                 SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
+                SECP256K1_CHECKMEM_DEFINE(&bad_sig, sizeof(bad_sig));
                 CHECK(ret == 0);
+                CHECK(memcmp(bad_sig.data, z133, 132) == 0);
 
+                memset(&bad_rsig, 0x55, sizeof(bad_rsig));
                 ret = secp521r1_ecdsa_sign_recoverable(ctx, &bad_rsig, msg64, bad_keys[bidx], NULL, NULL);
                 SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
+                SECP256K1_CHECKMEM_DEFINE(&bad_rsig, sizeof(bad_rsig));
                 CHECK(ret == 0);
+                CHECK(memcmp(bad_rsig.data, z133, 133) == 0);
 
                 ret = secp521r1_ecdh(ctx, bad_sh, &pk2, bad_keys[bidx], NULL, NULL);
                 SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));

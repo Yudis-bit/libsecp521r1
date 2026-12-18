@@ -127,6 +127,8 @@ def image_exists(project, uri):
 
 def create_spot_vm(project, region, preferred_zone, name, arch, machine_type,
                    disk_size_gb, max_minutes, service_account=None):
+    if int(max_minutes) < 1:
+        raise ValueError(f"--max-minutes must be >= 1 (got {max_minutes!r})")
     cfg = ARCH_DEFAULTS[arch]
     mtype = machine_type or cfg["machine_type"]
     zones = list_region_zones(project, region, preferred_zone)
@@ -514,6 +516,9 @@ def run_ci_for_arch(args, project, arch, commits, bundle_path, run_id):
 
 
 def cmd_run(args):
+    if args.max_minutes < 1:
+        print(f"ERROR: --max-minutes must be >= 1 (got {args.max_minutes})", file=sys.stderr)
+        return 2
     project = get_project(args.project)
     commits = resolve_commits(args.ref, args.commits)
     arches = ["x86_64", "arm64"] if args.arch == "both" else [args.arch]
