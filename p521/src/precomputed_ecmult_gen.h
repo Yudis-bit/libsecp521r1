@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_PRECOMPUTED_ECMULT_GEN_H
-#define SECP256K1_PRECOMPUTED_ECMULT_GEN_H
+#ifndef P521_PRECOMPUTED_ECMULT_GEN_H
+#define P521_PRECOMPUTED_ECMULT_GEN_H
 
 #include "group.h"
 #include "util_local_visibility.h"
@@ -24,7 +24,7 @@ extern "C" {
 #  define COMB_SPACING 2
 #  define COMB_BITS 8
 #  define COMB_POINTS 2
-SECP256K1_LOCAL_VAR secp256k1_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];
+SECP256K1_LOCAL_VAR p521_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];
 #else
 #  ifndef COMB_BLOCKS
 #    define COMB_BLOCKS 11
@@ -38,11 +38,11 @@ SECP256K1_LOCAL_VAR secp256k1_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS]
 #  define COMB_SPACING COMB_RANGE
 #  define COMB_BITS (COMB_BLOCKS * COMB_TEETH * COMB_SPACING)
 #  define COMB_POINTS (1 << (COMB_TEETH - 1))
-SECP256K1_LOCAL_VAR const secp256k1_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];
+SECP256K1_LOCAL_VAR const p521_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];
 #endif
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* SECP256K1_PRECOMPUTED_ECMULT_GEN_H */
+#endif /* P521_PRECOMPUTED_ECMULT_GEN_H */

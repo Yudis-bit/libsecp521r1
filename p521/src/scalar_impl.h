@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_SCALAR_IMPL_H
-#define SECP256K1_SCALAR_IMPL_H
+#ifndef P521_SCALAR_IMPL_H
+#define P521_SCALAR_IMPL_H
 
 #include "scalar.h"
 #include "util.h"
@@ -81,7 +81,7 @@ static int p521_sc_gte_n(const uint64_t *a) {
 }
 
 #ifdef VERIFY
-static void secp256k1_scalar_verify(const secp256k1_scalar *r) {
+static void p521_scalar_verify(const p521_scalar *r) {
     VERIFY_CHECK(!p521_sc_gte_n(r->d));
 }
 #endif
@@ -148,15 +148,15 @@ static void p521_mul_acc(uint64_t *acc, int acc_len, const uint64_t *a, int an, 
     }
 }
 
-static void secp256k1_scalar_clear(secp256k1_scalar *r) {
+static void p521_scalar_clear(p521_scalar *r) {
     secp256k1_memclear_explicit(r, sizeof(*r));
 }
 
-static unsigned int secp256k1_scalar_get_bits_limb32(const secp256k1_scalar *a, unsigned int offset, unsigned int count) {
+static unsigned int p521_scalar_get_bits_limb32(const p521_scalar *a, unsigned int offset, unsigned int count) {
     unsigned int w = offset >> 6;
     unsigned int b = offset & 63U;
     uint64_t val;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     VERIFY_CHECK(count > 0 && count <= 32);
     VERIFY_CHECK(offset + count <= 576);
     if (w >= 9) {
@@ -169,11 +169,11 @@ static unsigned int secp256k1_scalar_get_bits_limb32(const secp256k1_scalar *a, 
     return (unsigned int)(val & ((1ULL << count) - 1ULL));
 }
 
-static unsigned int secp256k1_scalar_get_bits_var(const secp256k1_scalar *a, unsigned int offset, unsigned int count) {
-    return secp256k1_scalar_get_bits_limb32(a, offset, count);
+static unsigned int p521_scalar_get_bits_var(const p521_scalar *a, unsigned int offset, unsigned int count) {
+    return p521_scalar_get_bits_limb32(a, offset, count);
 }
 
-static void secp256k1_scalar_set_b66_wide(secp256k1_scalar *r, const unsigned char *bin) {
+static void p521_scalar_set_b66_wide(p521_scalar *r, const unsigned char *bin) {
     uint64_t w[9];
     uint64_t hi, carry = 0;
     int i, ge;
@@ -203,10 +203,10 @@ static void secp256k1_scalar_set_b66_wide(secp256k1_scalar *r, const unsigned ch
     ge = p521_sc_gte_n(w);
     p521_sc_csub_n(r->d, w, ge);
     secp256k1_memclear_explicit(w, sizeof(w));
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static void secp256k1_scalar_set_b66(secp256k1_scalar *r, const unsigned char *bin, int *overflow) {
+static void p521_scalar_set_b66(p521_scalar *r, const unsigned char *bin, int *overflow) {
     uint64_t w[9];
     uint64_t hi;
     int ov, i;
@@ -219,29 +219,29 @@ static void secp256k1_scalar_set_b66(secp256k1_scalar *r, const unsigned char *b
     if (overflow != NULL) {
         *overflow = ov;
     }
-    secp256k1_scalar_set_b66_wide(r, bin);
+    p521_scalar_set_b66_wide(r, bin);
     secp256k1_memclear_explicit(w, sizeof(w));
 }
 
-static int secp256k1_scalar_set_b66_seckey(secp256k1_scalar *r, const unsigned char *bin) {
+static int p521_scalar_set_b66_seckey(p521_scalar *r, const unsigned char *bin) {
     int overflow = 0;
     int valid;
-    secp256k1_scalar_set_b66(r, bin, &overflow);
-    valid = (int)(!overflow) & (int)(!secp256k1_scalar_is_zero(r));
-    secp256k1_scalar_cmov(r, &secp256k1_scalar_zero, !valid);
+    p521_scalar_set_b66(r, bin, &overflow);
+    valid = (int)(!overflow) & (int)(!p521_scalar_is_zero(r));
+    p521_scalar_cmov(r, &p521_scalar_zero, !valid);
     return valid;
 }
 
-static void secp256k1_scalar_set_int(secp256k1_scalar *r, unsigned int v) {
+static void p521_scalar_set_int(p521_scalar *r, unsigned int v) {
     int i;
     r->d[0] = (uint64_t)v;
     for (i = 1; i < 9; i++) r->d[i] = 0;
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static void secp256k1_scalar_get_b66(unsigned char *bin, const secp256k1_scalar *a) {
+static void p521_scalar_get_b66(unsigned char *bin, const p521_scalar *a) {
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     bin[0] = (unsigned char)((a->d[8] >> 8) & 0xffU);
     bin[1] = (unsigned char)(a->d[8] & 0xffU);
     for (i = 0; i < 8; i++) {
@@ -249,12 +249,12 @@ static void secp256k1_scalar_get_b66(unsigned char *bin, const secp256k1_scalar 
     }
 }
 
-static int secp256k1_scalar_add(secp256k1_scalar *r, const secp256k1_scalar *a, const secp256k1_scalar *b) {
+static int p521_scalar_add(p521_scalar *r, const p521_scalar *a, const p521_scalar *b) {
     uint64_t t[9];
     uint64_t carry = 0;
     int i, overflow;
-    SECP256K1_SCALAR_VERIFY(a);
-    SECP256K1_SCALAR_VERIFY(b);
+    P521_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(b);
     for (i = 0; i < 9; i++) {
         p521_u64_addc(&t[i], &carry, a->d[i], b->d[i], carry);
     }
@@ -262,16 +262,16 @@ static int secp256k1_scalar_add(secp256k1_scalar *r, const secp256k1_scalar *a, 
     overflow = p521_sc_gte_n(t);
     p521_sc_csub_n(r->d, t, overflow);
     secp256k1_memclear_explicit(t, sizeof(t));
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
     return overflow;
 }
 
-static void secp256k1_scalar_cadd_bit(secp256k1_scalar *r, unsigned int bit, int flag) {
+static void p521_scalar_cadd_bit(p521_scalar *r, unsigned int bit, int flag) {
     uint64_t carry = 0;
     unsigned int w = bit >> 6;
     uint64_t addend;
     int i, overflow;
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
     VERIFY_CHECK(bit < 521);
     VERIFY_CHECK(flag == 0 || flag == 1);
     addend = ((uint64_t)flag) << (bit & 63U);
@@ -282,15 +282,15 @@ static void secp256k1_scalar_cadd_bit(secp256k1_scalar *r, unsigned int bit, int
     VERIFY_CHECK(carry == 0);
     overflow = p521_sc_gte_n(r->d);
     p521_sc_csub_n(r->d, r->d, overflow);
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static void secp256k1_scalar_mul(secp256k1_scalar *r, const secp256k1_scalar *a, const secp256k1_scalar *b) {
+static void p521_scalar_mul(p521_scalar *r, const p521_scalar *a, const p521_scalar *b) {
     uint64_t prod[18];
     uint64_t h0[9], m1[14], h1[5], m2[10];
     int i, ge;
-    SECP256K1_SCALAR_VERIFY(a);
-    SECP256K1_SCALAR_VERIFY(b);
+    P521_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(b);
 
     memset(prod, 0, sizeof(prod));
     p521_mul_acc(prod, 18, a->d, 9, b->d, 9);
@@ -328,12 +328,12 @@ static void secp256k1_scalar_mul(secp256k1_scalar *r, const secp256k1_scalar *a,
     secp256k1_memclear_explicit(m1, sizeof(m1));
     secp256k1_memclear_explicit(h1, sizeof(h1));
     secp256k1_memclear_explicit(m2, sizeof(m2));
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static int secp256k1_scalar_shr_int(secp256k1_scalar *r, int n) {
+static int p521_scalar_shr_int(p521_scalar *r, int n) {
     int ret, i;
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
     VERIFY_CHECK(n > 0);
     VERIFY_CHECK(n < 16);
     ret = (int)(r->d[0] & ((1ULL << n) - 1ULL));
@@ -341,17 +341,17 @@ static int secp256k1_scalar_shr_int(secp256k1_scalar *r, int n) {
         r->d[i] = (r->d[i] >> n) | (r->d[i + 1] << (64 - n));
     }
     r->d[8] >>= n;
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
     return ret;
 }
 
 #if defined(SECP256K1_WIDEMUL_INT128)
-static const secp256k1_modinv64_modinfo p521_const_modinfo_scalar = {
+static const p521_modinv64_modinfo p521_const_modinfo_scalar = {
     {P521_MODINV64_N},
     P521_MODINV64_N_INV62
 };
 
-static void p521_scalar_to_signed62(secp256k1_modinv64_signed62 *r, const secp256k1_scalar *a) {
+static void p521_scalar_to_signed62(p521_modinv64_signed62 *r, const p521_scalar *a) {
     const uint64_t M62 = UINT64_MAX >> 2;
     const uint64_t *d = a->d;
     r->v[0] = (int64_t)( d[0] & M62);
@@ -365,7 +365,7 @@ static void p521_scalar_to_signed62(secp256k1_modinv64_signed62 *r, const secp25
     r->v[8] = (int64_t)( (d[7] >> 48) | (d[8] << 16));
 }
 
-static void p521_scalar_from_signed62(secp256k1_scalar *r, const secp256k1_modinv64_signed62 *a) {
+static void p521_scalar_from_signed62(p521_scalar *r, const p521_modinv64_signed62 *a) {
     uint64_t v0 = (uint64_t)a->v[0], v1 = (uint64_t)a->v[1], v2 = (uint64_t)a->v[2];
     uint64_t v3 = (uint64_t)a->v[3], v4 = (uint64_t)a->v[4], v5 = (uint64_t)a->v[5];
     uint64_t v6 = (uint64_t)a->v[6], v7 = (uint64_t)a->v[7], v8 = (uint64_t)a->v[8];
@@ -380,31 +380,31 @@ static void p521_scalar_from_signed62(secp256k1_scalar *r, const secp256k1_modin
     r->d[8] =  v8 >> 16;
 }
 
-static void secp256k1_scalar_inverse(secp256k1_scalar *r, const secp256k1_scalar *x) {
-    secp256k1_modinv64_signed62 s;
-    SECP256K1_SCALAR_VERIFY(x);
+static void p521_scalar_inverse(p521_scalar *r, const p521_scalar *x) {
+    p521_modinv64_signed62 s;
+    P521_SCALAR_VERIFY(x);
     p521_scalar_to_signed62(&s, x);
-    secp256k1_modinv64(&s, &p521_const_modinfo_scalar);
+    p521_modinv64(&s, &p521_const_modinfo_scalar);
     p521_scalar_from_signed62(r, &s);
     secp256k1_memclear_explicit(&s, sizeof(s));
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static void secp256k1_scalar_inverse_var(secp256k1_scalar *r, const secp256k1_scalar *x) {
-    secp256k1_modinv64_signed62 s;
-    SECP256K1_SCALAR_VERIFY(x);
+static void p521_scalar_inverse_var(p521_scalar *r, const p521_scalar *x) {
+    p521_modinv64_signed62 s;
+    P521_SCALAR_VERIFY(x);
     p521_scalar_to_signed62(&s, x);
-    secp256k1_modinv64_var(&s, &p521_const_modinfo_scalar);
+    p521_modinv64_var(&s, &p521_const_modinfo_scalar);
     p521_scalar_from_signed62(r, &s);
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 #else
-static const secp256k1_modinv32_modinfo p521_const_modinfo_scalar = {
+static const p521_modinv32_modinfo p521_const_modinfo_scalar = {
     {P521_MODINV32_N},
     P521_MODINV32_N_INV30
 };
 
-static void p521_scalar_to_signed30(secp256k1_modinv32_signed30 *r, const secp256k1_scalar *a) {
+static void p521_scalar_to_signed30(p521_modinv32_signed30 *r, const p521_scalar *a) {
     const uint64_t M30 = 0x3fffffffULL;
     uint64_t acc = 0;
     int bits = 0, out = 0, i;
@@ -434,7 +434,7 @@ static void p521_scalar_to_signed30(secp256k1_modinv32_signed30 *r, const secp25
     }
 }
 
-static void p521_scalar_from_signed30(secp256k1_scalar *r, const secp256k1_modinv32_signed30 *a) {
+static void p521_scalar_from_signed30(p521_scalar *r, const p521_modinv32_signed30 *a) {
     uint64_t acc = 0;
     int bits = 0, w = 0, i;
     for (i = 0; i < 18; i++) {
@@ -463,55 +463,55 @@ static void p521_scalar_from_signed30(secp256k1_scalar *r, const secp256k1_modin
     r->d[8] = acc & 0x1ffULL;
 }
 
-static void secp256k1_scalar_inverse(secp256k1_scalar *r, const secp256k1_scalar *x) {
-    secp256k1_modinv32_signed30 s;
-    SECP256K1_SCALAR_VERIFY(x);
+static void p521_scalar_inverse(p521_scalar *r, const p521_scalar *x) {
+    p521_modinv32_signed30 s;
+    P521_SCALAR_VERIFY(x);
     p521_scalar_to_signed30(&s, x);
-    secp256k1_modinv32(&s, &p521_const_modinfo_scalar);
+    p521_modinv32(&s, &p521_const_modinfo_scalar);
     p521_scalar_from_signed30(r, &s);
     secp256k1_memclear_explicit(&s, sizeof(s));
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static void secp256k1_scalar_inverse_var(secp256k1_scalar *r, const secp256k1_scalar *x) {
-    secp256k1_modinv32_signed30 s;
-    SECP256K1_SCALAR_VERIFY(x);
+static void p521_scalar_inverse_var(p521_scalar *r, const p521_scalar *x) {
+    p521_modinv32_signed30 s;
+    P521_SCALAR_VERIFY(x);
     p521_scalar_to_signed30(&s, x);
-    secp256k1_modinv32_var(&s, &p521_const_modinfo_scalar);
+    p521_modinv32_var(&s, &p521_const_modinfo_scalar);
     p521_scalar_from_signed30(r, &s);
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 #endif
 
-static int secp256k1_scalar_is_zero(const secp256k1_scalar *a) {
+static int p521_scalar_is_zero(const p521_scalar *a) {
     uint64_t acc = 0;
     uint32_t acc32;
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     for (i = 0; i < 9; i++) acc |= a->d[i];
     acc32 = (uint32_t)acc | (uint32_t)(acc >> 32);
     return acc32 == 0;
 }
 
-static int secp256k1_scalar_is_one(const secp256k1_scalar *a) {
+static int p521_scalar_is_one(const p521_scalar *a) {
     uint64_t acc;
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     acc = a->d[0] ^ 1ULL;
     for (i = 1; i < 9; i++) acc |= a->d[i];
     return acc == 0;
 }
 
-static int secp256k1_scalar_is_even(const secp256k1_scalar *a) {
-    SECP256K1_SCALAR_VERIFY(a);
+static int p521_scalar_is_even(const p521_scalar *a) {
+    P521_SCALAR_VERIFY(a);
     return (int)((a->d[0] & 1ULL) == 0);
 }
 
-static int secp256k1_scalar_is_high(const secp256k1_scalar *a) {
+static int p521_scalar_is_high(const p521_scalar *a) {
     /* Return 1 iff a > HALF_N = (n - 1) / 2 (constant time). */
     uint64_t borrow = 0;
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     /* Compute HALF_N - a: borrow == 1 iff a > HALF_N. */
     for (i = 0; i < 9; i++) {
         uint64_t dummy;
@@ -520,44 +520,44 @@ static int secp256k1_scalar_is_high(const secp256k1_scalar *a) {
     return (int)borrow;
 }
 
-static void secp256k1_scalar_negate(secp256k1_scalar *r, const secp256k1_scalar *a) {
-    volatile int vnonzero = !secp256k1_scalar_is_zero(a);
+static void p521_scalar_negate(p521_scalar *r, const p521_scalar *a) {
+    volatile int vnonzero = !p521_scalar_is_zero(a);
     uint64_t mask = -(uint64_t)vnonzero;
     uint64_t borrow = 0;
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     for (i = 0; i < 9; i++) {
         uint64_t diff;
         p521_u64_subb(&diff, &borrow, p521_sc_n[i], a->d[i], borrow);
         r->d[i] = diff & mask;
     }
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static int secp256k1_scalar_cond_negate(secp256k1_scalar *r, int flag) {
-    secp256k1_scalar neg;
+static int p521_scalar_cond_negate(p521_scalar *r, int flag) {
+    p521_scalar neg;
     VERIFY_CHECK(flag == 0 || flag == 1);
-    secp256k1_scalar_negate(&neg, r);
-    secp256k1_scalar_cmov(r, &neg, flag);
-    secp256k1_scalar_clear(&neg);
+    p521_scalar_negate(&neg, r);
+    p521_scalar_cmov(r, &neg, flag);
+    p521_scalar_clear(&neg);
     return 2 * (flag == 0) - 1;
 }
 
-static int secp256k1_scalar_eq(const secp256k1_scalar *a, const secp256k1_scalar *b) {
+static int p521_scalar_eq(const p521_scalar *a, const p521_scalar *b) {
     uint64_t diff = 0;
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
-    SECP256K1_SCALAR_VERIFY(b);
+    P521_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(b);
     for (i = 0; i < 9; i++) diff |= (a->d[i] ^ b->d[i]);
     return diff == 0;
 }
 
-static void secp256k1_scalar_cmov(secp256k1_scalar *r, const secp256k1_scalar *a, int flag) {
+static void p521_scalar_cmov(p521_scalar *r, const p521_scalar *a, int flag) {
     uint64_t mask0, mask1;
     volatile int vflag = flag;
     int i;
     VERIFY_CHECK(flag == 0 || flag == 1);
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     mask0 = (uint64_t)vflag + ~((uint64_t)0);
     mask1 = ~mask0;
     for (i = 0; i < 9; i++) {
@@ -565,13 +565,13 @@ static void secp256k1_scalar_cmov(secp256k1_scalar *r, const secp256k1_scalar *a
     }
 }
 
-static void secp256k1_scalar_half(secp256k1_scalar *r, const secp256k1_scalar *a) {
+static void p521_scalar_half(p521_scalar *r, const p521_scalar *a) {
     volatile int vodd = (int)(a->d[0] & 1ULL);
     uint64_t mask = -(uint64_t)vodd;
     uint64_t t[9];
     uint64_t carry = 0;
     int i;
-    SECP256K1_SCALAR_VERIFY(a);
+    P521_SCALAR_VERIFY(a);
     for (i = 0; i < 9; i++) {
         uint64_t add = p521_sc_n[i] & mask;
         p521_u64_addc(&t[i], &carry, a->d[i], add, carry);
@@ -583,13 +583,13 @@ static void secp256k1_scalar_half(secp256k1_scalar *r, const secp256k1_scalar *a
     }
     r->d[8] = t[8] >> 1;
     secp256k1_memclear_explicit(t, sizeof(t));
-    SECP256K1_SCALAR_VERIFY(r);
+    P521_SCALAR_VERIFY(r);
 }
 
-static void p521_scalar_split_g(secp256k1_scalar *w0, secp256k1_scalar *w1, const secp256k1_scalar *w) {
-    secp256k1_scalar in = *w;
+static void p521_scalar_split_g(p521_scalar *w0, p521_scalar *w1, const p521_scalar *w) {
+    p521_scalar in = *w;
     int i;
-    SECP256K1_SCALAR_VERIFY(&in);
+    P521_SCALAR_VERIFY(&in);
     /* w0 = w mod 2^261 (low 4 words + low 5 bits of word 4). */
     w0->d[0] = in.d[0];
     w0->d[1] = in.d[1];
@@ -606,9 +606,9 @@ static void p521_scalar_split_g(secp256k1_scalar *w0, secp256k1_scalar *w1, cons
     w1->d[4] = (in.d[8] >> 5);
     for (i = 5; i < 9; i++) w1->d[i] = 0;
 
-    secp256k1_scalar_clear(&in);
-    SECP256K1_SCALAR_VERIFY(w0);
-    SECP256K1_SCALAR_VERIFY(w1);
+    p521_scalar_clear(&in);
+    P521_SCALAR_VERIFY(w0);
+    P521_SCALAR_VERIFY(w1);
 }
 
 /* ==== Pure-integer 64-bit Lehmer 2D Antipa Half-GCD ====
@@ -736,7 +736,7 @@ static void p521_hgcd_lincomb_add(uint32_t *out, const uint32_t *x, uint64_t u, 
     VERIFY_CHECK(carry == 0);
 }
 
-static void p521_u32_to_scalar(secp256k1_scalar *r, const uint32_t *a, int n) {
+static void p521_u32_to_scalar(p521_scalar *r, const uint32_t *a, int n) {
     int i;
     for (i = 0; i < 9; i++) r->d[i] = 0;
     for (i = 0; i < n && i < 17; i++) {
@@ -744,15 +744,15 @@ static void p521_u32_to_scalar(secp256k1_scalar *r, const uint32_t *a, int n) {
     }
 }
 
-static int p521_scalar_half_gcd(secp256k1_scalar *u, int *u_neg, secp256k1_scalar *v, const secp256k1_scalar *e) {
+static int p521_scalar_half_gcd(p521_scalar *u, int *u_neg, p521_scalar *v, const p521_scalar *e) {
     uint32_t a[17], b[17], na[17], nb[17];
     uint32_t ta[9], tb[9], nta[9], ntb[9];
     int sign_b = 0; /* invariant: b == (-1)^sign_b * tb * e (mod n) */
     int i, iter;
-    secp256k1_scalar lhs, rhs;
+    p521_scalar lhs, rhs;
 
-    SECP256K1_SCALAR_VERIFY(e);
-    if (secp256k1_scalar_is_zero(e)) {
+    P521_SCALAR_VERIFY(e);
+    if (p521_scalar_is_zero(e)) {
         return 0;
     }
 
@@ -855,22 +855,22 @@ static int p521_scalar_half_gcd(secp256k1_scalar *u, int *u_neg, secp256k1_scala
     /* Check strict half-width bounds: 0 < v < 2^261 and 0 <= u < 2^261.
      * Compute into local temporaries first so aliasing u/v with e cannot corrupt the post-check. */
     {
-        secp256k1_scalar u_cand, v_cand;
+        p521_scalar u_cand, v_cand;
         if (p521_hgcd_bitlen(b, 17) > 261 || p521_hgcd_bitlen(tb, 9) > 261) {
             return 0;
         }
         p521_u32_to_scalar(&u_cand, b, 9);
         p521_u32_to_scalar(&v_cand, tb, 9);
-        if (secp256k1_scalar_is_zero(&v_cand)) {
+        if (p521_scalar_is_zero(&v_cand)) {
             return 0;
         }
         /* Exact runtime algebraic post-check: v * e == (sign_b ? -u : +u) (mod n). */
-        secp256k1_scalar_mul(&lhs, &v_cand, e);
+        p521_scalar_mul(&lhs, &v_cand, e);
         rhs = u_cand;
         if (sign_b) {
-            secp256k1_scalar_negate(&rhs, &rhs);
+            p521_scalar_negate(&rhs, &rhs);
         }
-        if (!secp256k1_scalar_eq(&lhs, &rhs)) {
+        if (!p521_scalar_eq(&lhs, &rhs)) {
             return 0;
         }
         *u = u_cand;
@@ -882,4 +882,4 @@ static int p521_scalar_half_gcd(secp256k1_scalar *u, int *u_neg, secp256k1_scala
 
 #endif /* !defined(EXHAUSTIVE_TEST_ORDER) */
 
-#endif /* SECP256K1_SCALAR_IMPL_H */
+#endif /* P521_SCALAR_IMPL_H */

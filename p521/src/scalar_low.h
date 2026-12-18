@@ -4,12 +4,12 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_SCALAR_REPR_H
-#define SECP256K1_SCALAR_REPR_H
+#ifndef P521_SCALAR_REPR_H
+#define P521_SCALAR_REPR_H
 
 #include <stdint.h>
 
 /** A scalar modulo the exhaustive test group order. */
-typedef uint32_t secp256k1_scalar;
+typedef uint32_t p521_scalar;
 
-#endif /* SECP256K1_SCALAR_REPR_H */
+#endif /* P521_SCALAR_REPR_H */

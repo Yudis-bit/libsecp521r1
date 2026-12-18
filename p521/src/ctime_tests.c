@@ -30,37 +30,37 @@
 
 static void run_modinv_ctime_tests(void) {
     unsigned char buf[66];
-    secp256k1_fe a, inv, prod, one;
+    p521_fe a, inv, prod, one;
     int i, ok;
 
     for (i = 0; i < 66; i++) {
         buf[i] = (unsigned char)(i + 65);
     }
     buf[0] &= 0x01;
-    ok = secp256k1_fe_set_bytes_limit(&a, buf);
+    ok = p521_fe_set_bytes_limit(&a, buf);
     CHECK(ok);
 
     /* Constant-time field inversion (modinv64 / modinv32 on p). */
     SECP256K1_CHECKMEM_UNDEFINE(&a, sizeof(a));
-    secp256k1_fe_inv(&inv, &a);
+    p521_fe_inv(&inv, &a);
     SECP256K1_CHECKMEM_DEFINE(&a, sizeof(a));
     SECP256K1_CHECKMEM_DEFINE(&inv, sizeof(inv));
-    secp256k1_fe_mul(&prod, &a, &inv);
-    secp256k1_fe_set_int(&one, 1);
-    CHECK(secp256k1_fe_equal(&prod, &one));
+    p521_fe_mul(&prod, &a, &inv);
+    p521_fe_set_int(&one, 1);
+    CHECK(p521_fe_equal(&prod, &one));
 
     /* Constant-time inversion of 0. */
-    secp256k1_fe_set_int(&a, 0);
+    p521_fe_set_int(&a, 0);
     SECP256K1_CHECKMEM_UNDEFINE(&a, sizeof(a));
-    secp256k1_fe_inv(&inv, &a);
+    p521_fe_inv(&inv, &a);
     SECP256K1_CHECKMEM_DEFINE(&inv, sizeof(inv));
-    CHECK(secp256k1_fe_normalizes_to_zero(&inv));
+    CHECK(p521_fe_normalizes_to_zero(&inv));
 }
 
 static void run_field_scalar_group_ctime_tests(void) {
     unsigned char buf[66], buf2[66];
-    secp256k1_fe fe;
-    secp256k1_scalar a, b, r;
+    p521_fe fe;
+    p521_scalar a, b, r;
     int i, ok, over, flag, low;
 
     for (i = 0; i < 66; i++) {
@@ -72,41 +72,41 @@ static void run_field_scalar_group_ctime_tests(void) {
 
     /* Constant-time field parsing (limit and mod), including >= p. */
     SECP256K1_CHECKMEM_UNDEFINE(buf, sizeof(buf));
-    ok = secp256k1_fe_set_bytes_limit(&fe, buf);
+    ok = p521_fe_set_bytes_limit(&fe, buf);
     SECP256K1_CHECKMEM_DEFINE(&ok, sizeof(ok));
     CHECK(ok);
-    secp256k1_fe_set_bytes_mod(&fe, buf);
+    p521_fe_set_bytes_mod(&fe, buf);
     SECP256K1_CHECKMEM_DEFINE(&fe, sizeof(fe));
     SECP256K1_CHECKMEM_DEFINE(buf, sizeof(buf));
     {
         unsigned char over_buf[66];
         memset(over_buf, 0xff, sizeof(over_buf));
         SECP256K1_CHECKMEM_UNDEFINE(over_buf, sizeof(over_buf));
-        ok = secp256k1_fe_set_bytes_limit(&fe, over_buf);
+        ok = p521_fe_set_bytes_limit(&fe, over_buf);
         SECP256K1_CHECKMEM_DEFINE(&ok, sizeof(ok));
         CHECK(!ok);
-        secp256k1_fe_set_bytes_mod(&fe, over_buf);
+        p521_fe_set_bytes_mod(&fe, over_buf);
         SECP256K1_CHECKMEM_DEFINE(&fe, sizeof(fe));
     }
 
     /* Constant-time scalar arithmetic, inversion, wide reduction, bit ops. */
     SECP256K1_CHECKMEM_UNDEFINE(buf, sizeof(buf));
     SECP256K1_CHECKMEM_UNDEFINE(buf2, sizeof(buf2));
-    secp256k1_scalar_set_b66(&a, buf, &over);
-    secp256k1_scalar_set_b66(&b, buf2, &over);
-    secp256k1_scalar_set_b66_wide(&r, buf);
-    secp256k1_scalar_add(&r, &a, &b);
-    secp256k1_scalar_mul(&r, &a, &b);
-    secp256k1_scalar_negate(&r, &a);
+    p521_scalar_set_b66(&a, buf, &over);
+    p521_scalar_set_b66(&b, buf2, &over);
+    p521_scalar_set_b66_wide(&r, buf);
+    p521_scalar_add(&r, &a, &b);
+    p521_scalar_mul(&r, &a, &b);
+    p521_scalar_negate(&r, &a);
     flag = (int)(buf[65] & 1);
-    secp256k1_scalar_cond_negate(&r, flag);
-    secp256k1_scalar_half(&r, &a);
-    secp256k1_scalar_set_int(&r, 1);
-    secp256k1_scalar_cadd_bit(&r, 130, flag);
+    p521_scalar_cond_negate(&r, flag);
+    p521_scalar_half(&r, &a);
+    p521_scalar_set_int(&r, 1);
+    p521_scalar_cadd_bit(&r, 130, flag);
     r = a;
-    low = secp256k1_scalar_shr_int(&r, 7);
+    low = p521_scalar_shr_int(&r, 7);
     SECP256K1_CHECKMEM_DEFINE(&low, sizeof(low));
-    secp256k1_scalar_inverse(&r, &a);
+    p521_scalar_inverse(&r, &a);
     SECP256K1_CHECKMEM_DEFINE(&a, sizeof(a));
     SECP256K1_CHECKMEM_DEFINE(&b, sizeof(b));
     SECP256K1_CHECKMEM_DEFINE(&r, sizeof(r));
@@ -115,27 +115,27 @@ static void run_field_scalar_group_ctime_tests(void) {
 
     /* Constant-time unified Brier-Joye group addition & doubling (a = -3). */
     {
-        secp256k1_gej gj, res;
-        secp256k1_ge g = secp256k1_ge_const_g;
-        secp256k1_gej_set_ge(&gj, &g);
+        p521_gej gj, res;
+        p521_ge g = p521_ge_const_g;
+        p521_gej_set_ge(&gj, &g);
         SECP256K1_CHECKMEM_UNDEFINE(&gj, sizeof(gj));
         SECP256K1_CHECKMEM_UNDEFINE(&g.x, sizeof(g.x));
         SECP256K1_CHECKMEM_UNDEFINE(&g.y, sizeof(g.y));
-        secp256k1_gej_double(&res, &gj);
-        secp256k1_gej_add_ge(&res, &res, &g);
-        secp256k1_gej_add_ge(&res, &gj, &g); /* P + P degenerate path */
+        p521_gej_double(&res, &gj);
+        p521_gej_add_ge(&res, &res, &g);
+        p521_gej_add_ge(&res, &gj, &g); /* P + P degenerate path */
         SECP256K1_CHECKMEM_DEFINE(&res, sizeof(res));
-        CHECK(!secp256k1_gej_is_infinity(&res));
+        CHECK(!p521_gej_is_infinity(&res));
     }
 
     /* Constant-time ecmult_const (Hamburg signed-digit 5-bit windows). */
     {
-        secp256k1_gej rj;
-        secp256k1_ge g = secp256k1_ge_const_g;
+        p521_gej rj;
+        p521_ge g = p521_ge_const_g;
         SECP256K1_CHECKMEM_UNDEFINE(&a, sizeof(a));
-        secp256k1_ecmult_const(&rj, &g, &a);
+        p521_ecmult_const(&rj, &g, &a);
         SECP256K1_CHECKMEM_DEFINE(&rj, sizeof(rj));
-        CHECK(!secp256k1_gej_is_infinity(&rj));
+        CHECK(!p521_gej_is_infinity(&rj));
     }
 }
 
@@ -440,11 +440,11 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         /* 10. Invalid-secret constant-time rejection paths (0, exact n, 0xff^66). */
         {
             unsigned char bad_keys[3][66];
-            secp256k1_scalar n_m1;
+            p521_scalar n_m1;
             int bidx;
             memset(bad_keys[0], 0, 66); /* 0 */
-            secp256k1_scalar_negate(&n_m1, &secp256k1_scalar_one);
-            secp256k1_scalar_get_b66(bad_keys[1], &n_m1);
+            p521_scalar_negate(&n_m1, &p521_scalar_one);
+            p521_scalar_get_b66(bad_keys[1], &n_m1);
             bad_keys[1][65] = (unsigned char)(bad_keys[1][65] + 1); /* exact n */
             memset(bad_keys[2], 0xff, 66); /* 2^528 - 1 */
 

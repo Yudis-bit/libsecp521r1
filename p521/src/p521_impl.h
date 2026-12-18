@@ -32,7 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef SECP256K1_NO_BUILD
+#ifdef SECP521R1_NO_BUILD
 # error "secp521r1.c must be compiled directly."
 #endif
 
@@ -57,7 +57,7 @@
 } while (0)
 
 struct secp521r1_context_struct {
-    secp256k1_ecmult_gen_context ecmult_gen_ctx;
+    p521_ecmult_gen_context ecmult_gen_ctx;
     secp256k1_callback illegal_callback;
     secp256k1_callback error_callback;
     int declassify;
@@ -113,7 +113,7 @@ static int p521_selftest_passes(void) {
     p521_shake256_squeeze(&sk, out32, 32);
     if (memcmp(out32, shake256_empty, 32) != 0) return 0;
 
-    return secp256k1_ge_is_valid_var(&secp256k1_ge_const_g);
+    return p521_ge_is_valid_var(&p521_ge_const_g);
 }
 
 size_t secp521r1_context_preallocated_size(unsigned int flags) {
@@ -165,7 +165,7 @@ secp521r1_context *secp521r1_context_preallocated_create(void *prealloc, unsigne
     ret->illegal_callback = default_illegal_callback;
     ret->error_callback = default_error_callback;
     ret->declassify = !!(flags & SECP521R1_FLAGS_BIT_CONTEXT_DECLASSIFY);
-    secp256k1_ecmult_gen_context_build(&ret->ecmult_gen_ctx);
+    p521_ecmult_gen_context_build(&ret->ecmult_gen_ctx);
     return ret;
 }
 
@@ -207,7 +207,7 @@ secp521r1_context *secp521r1_context_clone(const secp521r1_context *ctx) {
 void secp521r1_context_preallocated_destroy(secp521r1_context *ctx) {
     ARG_CHECK_VOID(ctx != secp521r1_context_static);
     if (ctx != NULL) {
-        secp256k1_ecmult_gen_context_clear(&ctx->ecmult_gen_ctx);
+        p521_ecmult_gen_context_clear(&ctx->ecmult_gen_ctx);
     }
 }
 
@@ -258,38 +258,38 @@ static void secp521r1_declassify(const secp521r1_context *ctx, const void *p, si
 /* Load a secp521r1_pubkey into an affine point ge.
  * Rejects uninitialized/zeroed pubkeys via !fe_is_zero(&ge->y) (valid P-521 points
  * ALWAYS have y != 0, whereas x = 0 IS a valid curve point!) and checks curve equation. */
-static int secp521r1_pubkey_load(const secp521r1_context *ctx, secp256k1_ge *ge, const secp521r1_pubkey *pubkey) {
-    secp256k1_fe x, y;
-    if (!secp256k1_fe_set_bytes_limit(&x, pubkey->data) ||
-        !secp256k1_fe_set_bytes_limit(&y, pubkey->data + P521_FE_BYTES) ||
-        secp256k1_fe_is_zero(&y)) {
+static int secp521r1_pubkey_load(const secp521r1_context *ctx, p521_ge *ge, const secp521r1_pubkey *pubkey) {
+    p521_fe x, y;
+    if (!p521_fe_set_bytes_limit(&x, pubkey->data) ||
+        !p521_fe_set_bytes_limit(&y, pubkey->data + P521_FE_BYTES) ||
+        p521_fe_is_zero(&y)) {
         ARG_CHECK(0);
     }
-    secp256k1_ge_set_xy(ge, &x, &y);
-    ARG_CHECK(secp256k1_ge_is_valid_var(ge));
+    p521_ge_set_xy(ge, &x, &y);
+    ARG_CHECK(p521_ge_is_valid_var(ge));
     return 1;
 }
 
-static void secp521r1_pubkey_save(secp521r1_pubkey *pubkey, secp256k1_ge *ge) {
-    secp256k1_ge_to_bytes(pubkey->data, ge);
+static void secp521r1_pubkey_save(secp521r1_pubkey *pubkey, p521_ge *ge) {
+    p521_ge_to_bytes(pubkey->data, ge);
 }
 
 int secp521r1_ec_pubkey_parse(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const unsigned char *input, size_t inputlen) {
-    secp256k1_ge Q;
+    p521_ge Q;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
     memset(pubkey, 0, sizeof(*pubkey));
     ARG_CHECK(input != NULL);
-    if (!secp256k1_eckey_pubkey_parse(&Q, input, inputlen)) {
+    if (!p521_eckey_pubkey_parse(&Q, input, inputlen)) {
         return 0;
     }
     secp521r1_pubkey_save(pubkey, &Q);
-    secp256k1_ge_clear(&Q);
+    p521_ge_clear(&Q);
     return 1;
 }
 
 int secp521r1_ec_pubkey_serialize(const secp521r1_context *ctx, unsigned char *output, size_t *outputlen, const secp521r1_pubkey *pubkey, unsigned int flags) {
-    secp256k1_ge Q;
+    p521_ge Q;
     size_t len;
     unsigned int mode;
     int ret = 0;
@@ -316,7 +316,7 @@ int secp521r1_ec_pubkey_serialize(const secp521r1_context *ctx, unsigned char *o
     }
     memset(output, 0, len);
     if (secp521r1_pubkey_load(ctx, &Q, pubkey)) {
-        ret = secp256k1_eckey_pubkey_serialize(&Q, output, &len, mode);
+        ret = p521_eckey_pubkey_serialize(&Q, output, &len, mode);
         if (ret) {
             *outputlen = len;
         }
@@ -360,23 +360,23 @@ int secp521r1_ec_pubkey_sort(const secp521r1_context *ctx, const secp521r1_pubke
     return 1;
 }
 
-static void secp521r1_ecdsa_signature_load(const secp521r1_context *ctx, secp256k1_scalar *r, secp256k1_scalar *s, const secp521r1_ecdsa_signature *sig) {
+static void secp521r1_ecdsa_signature_load(const secp521r1_context *ctx, p521_scalar *r, p521_scalar *s, const secp521r1_ecdsa_signature *sig) {
     (void)ctx;
-    secp256k1_scalar_set_b66(r, sig->data, NULL);
-    secp256k1_scalar_set_b66(s, sig->data + 66, NULL);
+    p521_scalar_set_b66(r, sig->data, NULL);
+    p521_scalar_set_b66(s, sig->data + 66, NULL);
 }
 
-static void secp521r1_ecdsa_signature_save(secp521r1_ecdsa_signature *sig, const secp256k1_scalar *r, const secp256k1_scalar *s) {
-    secp256k1_scalar_get_b66(sig->data, r);
-    secp256k1_scalar_get_b66(sig->data + 66, s);
+static void secp521r1_ecdsa_signature_save(secp521r1_ecdsa_signature *sig, const p521_scalar *r, const p521_scalar *s) {
+    p521_scalar_get_b66(sig->data, r);
+    p521_scalar_get_b66(sig->data + 66, s);
 }
 
 int secp521r1_ecdsa_signature_parse_der(const secp521r1_context *ctx, secp521r1_ecdsa_signature *sig, const unsigned char *input, size_t inputlen) {
-    secp256k1_scalar r, s;
+    p521_scalar r, s;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(sig != NULL);
     ARG_CHECK(input != NULL);
-    if (secp256k1_ecdsa_sig_parse(&r, &s, input, inputlen)) {
+    if (p521_ecdsa_sig_parse(&r, &s, input, inputlen)) {
         secp521r1_ecdsa_signature_save(sig, &r, &s);
         return 1;
     } else {
@@ -386,7 +386,7 @@ int secp521r1_ecdsa_signature_parse_der(const secp521r1_context *ctx, secp521r1_
 }
 
 int secp521r1_ecdsa_signature_parse_compact(const secp521r1_context *ctx, secp521r1_ecdsa_signature *sig, const unsigned char *input132) {
-    secp256k1_scalar r, s;
+    p521_scalar r, s;
     int ret = 1;
     int overflow = 0;
 
@@ -394,9 +394,9 @@ int secp521r1_ecdsa_signature_parse_compact(const secp521r1_context *ctx, secp52
     ARG_CHECK(sig != NULL);
     ARG_CHECK(input132 != NULL);
 
-    secp256k1_scalar_set_b66(&r, input132, &overflow);
+    p521_scalar_set_b66(&r, input132, &overflow);
     ret &= !overflow;
-    secp256k1_scalar_set_b66(&s, input132 + 66, &overflow);
+    p521_scalar_set_b66(&s, input132 + 66, &overflow);
     ret &= !overflow;
     if (ret) {
         secp521r1_ecdsa_signature_save(sig, &r, &s);
@@ -407,37 +407,37 @@ int secp521r1_ecdsa_signature_parse_compact(const secp521r1_context *ctx, secp52
 }
 
 int secp521r1_ecdsa_signature_serialize_der(const secp521r1_context *ctx, unsigned char *output, size_t *outputlen, const secp521r1_ecdsa_signature *sig) {
-    secp256k1_scalar r, s;
+    p521_scalar r, s;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(output != NULL);
     ARG_CHECK(outputlen != NULL);
     ARG_CHECK(sig != NULL);
     secp521r1_ecdsa_signature_load(ctx, &r, &s, sig);
-    return secp256k1_ecdsa_sig_serialize(output, outputlen, &r, &s);
+    return p521_ecdsa_sig_serialize(output, outputlen, &r, &s);
 }
 
 int secp521r1_ecdsa_signature_serialize_compact(const secp521r1_context *ctx, unsigned char *output132, const secp521r1_ecdsa_signature *sig) {
-    secp256k1_scalar r, s;
+    p521_scalar r, s;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(output132 != NULL);
     ARG_CHECK(sig != NULL);
     secp521r1_ecdsa_signature_load(ctx, &r, &s, sig);
-    secp256k1_scalar_get_b66(output132, &r);
-    secp256k1_scalar_get_b66(output132 + 66, &s);
+    p521_scalar_get_b66(output132, &r);
+    p521_scalar_get_b66(output132 + 66, &s);
     return 1;
 }
 
 int secp521r1_ecdsa_signature_normalize(const secp521r1_context *ctx, secp521r1_ecdsa_signature *sigout, const secp521r1_ecdsa_signature *sigin) {
-    secp256k1_scalar r, s;
+    p521_scalar r, s;
     int ret = 0;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(sigin != NULL);
     secp521r1_ecdsa_signature_load(ctx, &r, &s, sigin);
-    ret = secp256k1_scalar_is_high(&s);
+    ret = p521_scalar_is_high(&s);
     if (sigout != NULL) {
         if (ret) {
-            secp256k1_scalar_negate(&s, &s);
+            p521_scalar_negate(&s, &s);
         }
         secp521r1_ecdsa_signature_save(sigout, &r, &s);
     }
@@ -445,17 +445,17 @@ int secp521r1_ecdsa_signature_normalize(const secp521r1_context *ctx, secp521r1_
 }
 
 /* Convert 64-byte SHA-512 digest to scalar per FIPS 186-4 / RFC 6979 (512 < 521 -> zero-pad left). */
-static void p521_msghash64_to_scalar(secp256k1_scalar *msg, const unsigned char *msghash64) {
+static void p521_msghash64_to_scalar(p521_scalar *msg, const unsigned char *msghash64) {
     unsigned char buf[66];
     buf[0] = 0;
     buf[1] = 0;
     memcpy(buf + 2, msghash64, 64);
-    secp256k1_scalar_set_b66(msg, buf, NULL);
+    p521_scalar_set_b66(msg, buf, NULL);
 }
 
 int secp521r1_ecdsa_verify(const secp521r1_context *ctx, const secp521r1_ecdsa_signature *sig, const unsigned char *msghash64, const secp521r1_pubkey *pubkey) {
-    secp256k1_ge q;
-    secp256k1_scalar r, s, m;
+    p521_ge q;
+    p521_scalar r, s, m;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(msghash64 != NULL);
@@ -465,9 +465,9 @@ int secp521r1_ecdsa_verify(const secp521r1_context *ctx, const secp521r1_ecdsa_s
     p521_msghash64_to_scalar(&m, msghash64);
     secp521r1_ecdsa_signature_load(ctx, &r, &s, sig);
     /* Enforce low-s (matching libsecp256k1 non-malleability). */
-    return (!secp256k1_scalar_is_high(&s) &&
+    return (!p521_scalar_is_high(&s) &&
             secp521r1_pubkey_load(ctx, &q, pubkey) &&
-            secp256k1_ecdsa_sig_verify(&r, &s, &q, &m));
+            p521_ecdsa_sig_verify(&r, &s, &q, &m));
 }
 
 /* Exact RFC 6979 HMAC-SHA-512 deterministic nonce generator for P-521 (qlen = 521, hlen = 512). */
@@ -515,8 +515,8 @@ static int p521_nonce_function_rfc6979(unsigned char *nonce66, const unsigned ch
 const secp521r1_nonce_function secp521r1_nonce_function_rfc6979 = p521_nonce_function_rfc6979;
 const secp521r1_nonce_function secp521r1_nonce_function_default = p521_nonce_function_rfc6979;
 
-static int secp521r1_ecdsa_sign_inner(const secp521r1_context *ctx, secp256k1_scalar *r, secp256k1_scalar *s, int *recid, const unsigned char *msg64, const unsigned char *seckey66, secp521r1_nonce_function noncefp, const void *noncedata) {
-    secp256k1_scalar sec, non, msg;
+static int secp521r1_ecdsa_sign_inner(const secp521r1_context *ctx, p521_scalar *r, p521_scalar *s, int *recid, const unsigned char *msg64, const unsigned char *seckey66, secp521r1_nonce_function noncefp, const void *noncedata) {
+    p521_scalar sec, non, msg;
     int ret = 0;
     int is_sec_valid;
     unsigned char nonce66[66];
@@ -526,19 +526,19 @@ static int secp521r1_ecdsa_sign_inner(const secp521r1_context *ctx, secp256k1_sc
         noncefp = secp521r1_nonce_function_default;
     }
 
-    is_sec_valid = secp256k1_scalar_set_b66_seckey(&sec, seckey66);
+    is_sec_valid = p521_scalar_set_b66_seckey(&sec, seckey66);
     /* Fail cleanly if seckey is invalid (constant time in seckey via declassify). */
-    secp256k1_scalar_cmov(&sec, &secp256k1_scalar_one, !is_sec_valid);
+    p521_scalar_cmov(&sec, &p521_scalar_one, !is_sec_valid);
     p521_msghash64_to_scalar(&msg, msg64);
 
     while (1) {
         int is_nonce_valid;
         ret = !!noncefp(nonce66, msg64, seckey66, NULL, (void *)noncedata, count);
         if (!ret) break;
-        is_nonce_valid = secp256k1_scalar_set_b66_seckey(&non, nonce66);
+        is_nonce_valid = p521_scalar_set_b66_seckey(&non, nonce66);
         secp521r1_declassify(ctx, &is_nonce_valid, sizeof(is_nonce_valid));
         if (is_nonce_valid) {
-            ret = secp256k1_ecdsa_sig_sign(&ctx->ecmult_gen_ctx, r, s, &sec, &msg, &non, recid);
+            ret = p521_ecdsa_sig_sign(&ctx->ecmult_gen_ctx, r, s, &sec, &msg, &non, recid);
             secp521r1_declassify(ctx, &ret, sizeof(ret));
             if (ret) break;
         }
@@ -548,23 +548,23 @@ static int secp521r1_ecdsa_sign_inner(const secp521r1_context *ctx, secp256k1_sc
     ret &= is_sec_valid;
     secp521r1_declassify(ctx, &ret, sizeof(ret));
     if (!ret) {
-        secp256k1_scalar_set_int(r, 0);
-        secp256k1_scalar_set_int(s, 0);
+        p521_scalar_set_int(r, 0);
+        p521_scalar_set_int(s, 0);
         if (recid != NULL) *recid = 0;
     }
     secp256k1_memclear_explicit(nonce66, sizeof(nonce66));
-    secp256k1_scalar_clear(&msg);
-    secp256k1_scalar_clear(&non);
-    secp256k1_scalar_clear(&sec);
+    p521_scalar_clear(&msg);
+    p521_scalar_clear(&non);
+    p521_scalar_clear(&sec);
     return ret;
 }
 
 int secp521r1_ecdsa_sign(const secp521r1_context *ctx, secp521r1_ecdsa_signature *signature, const unsigned char *msghash64, const unsigned char *seckey66, secp521r1_nonce_function noncefp, const void *noncedata) {
-    secp256k1_scalar r, s;
+    p521_scalar r, s;
     int ret;
 
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
+    ARG_CHECK(p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(msghash64 != NULL);
     ARG_CHECK(signature != NULL);
     ARG_CHECK(seckey66 != NULL);
@@ -574,117 +574,117 @@ int secp521r1_ecdsa_sign(const secp521r1_context *ctx, secp521r1_ecdsa_signature
     if (!ret) {
         memset(signature, 0, sizeof(*signature));
     }
-    secp256k1_scalar_clear(&r);
-    secp256k1_scalar_clear(&s);
+    p521_scalar_clear(&r);
+    p521_scalar_clear(&s);
     return ret;
 }
 
 int secp521r1_ec_seckey_verify(const secp521r1_context *ctx, const unsigned char *seckey66) {
-    secp256k1_scalar sec;
+    p521_scalar sec;
     int ret;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(seckey66 != NULL);
-    ret = secp256k1_scalar_set_b66_seckey(&sec, seckey66);
-    secp256k1_scalar_clear(&sec);
+    ret = p521_scalar_set_b66_seckey(&sec, seckey66);
+    p521_scalar_clear(&sec);
     return ret;
 }
 
-static int secp521r1_ec_pubkey_create_helper(const secp256k1_ecmult_gen_context *ecmult_gen_ctx, secp256k1_scalar *seckey_scalar, secp256k1_ge *p, const unsigned char *seckey66) {
-    secp256k1_gej pj;
+static int secp521r1_ec_pubkey_create_helper(const p521_ecmult_gen_context *ecmult_gen_ctx, p521_scalar *seckey_scalar, p521_ge *p, const unsigned char *seckey66) {
+    p521_gej pj;
     int ret;
-    ret = secp256k1_scalar_set_b66_seckey(seckey_scalar, seckey66);
-    secp256k1_scalar_cmov(seckey_scalar, &secp256k1_scalar_one, !ret);
-    secp256k1_ecmult_gen(ecmult_gen_ctx, &pj, seckey_scalar);
-    secp256k1_ge_set_gej(p, &pj);
-    secp256k1_gej_clear(&pj);
+    ret = p521_scalar_set_b66_seckey(seckey_scalar, seckey66);
+    p521_scalar_cmov(seckey_scalar, &p521_scalar_one, !ret);
+    p521_ecmult_gen(ecmult_gen_ctx, &pj, seckey_scalar);
+    p521_ge_set_gej(p, &pj);
+    p521_gej_clear(&pj);
     return ret;
 }
 
 int secp521r1_ec_pubkey_create(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const unsigned char *seckey66) {
-    secp256k1_ge p;
-    secp256k1_scalar seckey_scalar;
+    p521_ge p;
+    p521_scalar seckey_scalar;
     int ret = 0;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
     memset(pubkey, 0, sizeof(*pubkey));
-    ARG_CHECK(secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
+    ARG_CHECK(p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(seckey66 != NULL);
 
     ret = secp521r1_ec_pubkey_create_helper(&ctx->ecmult_gen_ctx, &seckey_scalar, &p, seckey66);
     secp521r1_pubkey_save(pubkey, &p);
     secp256k1_memczero(pubkey, sizeof(*pubkey), !ret);
-    secp256k1_scalar_clear(&seckey_scalar);
-    secp256k1_ge_clear(&p);
+    p521_scalar_clear(&seckey_scalar);
+    p521_ge_clear(&p);
     return ret;
 }
 
 int secp521r1_ec_seckey_negate(const secp521r1_context *ctx, unsigned char *seckey66) {
-    secp256k1_scalar sec;
+    p521_scalar sec;
     int ret = 0;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(seckey66 != NULL);
 
-    ret = secp256k1_scalar_set_b66_seckey(&sec, seckey66);
-    secp256k1_scalar_cmov(&sec, &secp256k1_scalar_zero, !ret);
-    secp256k1_scalar_negate(&sec, &sec);
-    secp256k1_scalar_get_b66(seckey66, &sec);
-    secp256k1_scalar_clear(&sec);
+    ret = p521_scalar_set_b66_seckey(&sec, seckey66);
+    p521_scalar_cmov(&sec, &p521_scalar_zero, !ret);
+    p521_scalar_negate(&sec, &sec);
+    p521_scalar_get_b66(seckey66, &sec);
+    p521_scalar_clear(&sec);
     return ret;
 }
 
 int secp521r1_ec_pubkey_negate(const secp521r1_context *ctx, secp521r1_pubkey *pubkey) {
     int ret = 0;
-    secp256k1_ge p;
+    p521_ge p;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
 
     ret = secp521r1_pubkey_load(ctx, &p, pubkey);
     memset(pubkey, 0, sizeof(*pubkey));
     if (ret) {
-        secp256k1_ge_neg(&p, &p);
+        p521_ge_neg(&p, &p);
         secp521r1_pubkey_save(pubkey, &p);
     }
     return ret;
 }
 
-static int secp521r1_ec_seckey_tweak_add_helper(secp256k1_scalar *sec, const unsigned char *tweak66) {
-    secp256k1_scalar term;
+static int secp521r1_ec_seckey_tweak_add_helper(p521_scalar *sec, const unsigned char *tweak66) {
+    p521_scalar term;
     int overflow = 0;
     int ret = 0;
-    secp256k1_scalar_set_b66(&term, tweak66, &overflow);
-    ret = (int)(!overflow) & secp256k1_eckey_privkey_tweak_add(sec, &term);
-    secp256k1_scalar_clear(&term);
+    p521_scalar_set_b66(&term, tweak66, &overflow);
+    ret = (int)(!overflow) & p521_eckey_privkey_tweak_add(sec, &term);
+    p521_scalar_clear(&term);
     return ret;
 }
 
 int secp521r1_ec_seckey_tweak_add(const secp521r1_context *ctx, unsigned char *seckey66, const unsigned char *tweak66) {
-    secp256k1_scalar sec;
+    p521_scalar sec;
     int ret = 0;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(seckey66 != NULL);
     ARG_CHECK(tweak66 != NULL);
 
-    ret = secp256k1_scalar_set_b66_seckey(&sec, seckey66);
+    ret = p521_scalar_set_b66_seckey(&sec, seckey66);
     ret &= secp521r1_ec_seckey_tweak_add_helper(&sec, tweak66);
-    secp256k1_scalar_cmov(&sec, &secp256k1_scalar_zero, !ret);
-    secp256k1_scalar_get_b66(seckey66, &sec);
-    secp256k1_scalar_clear(&sec);
+    p521_scalar_cmov(&sec, &p521_scalar_zero, !ret);
+    p521_scalar_get_b66(seckey66, &sec);
+    p521_scalar_clear(&sec);
     return ret;
 }
 
-static int secp521r1_ec_pubkey_tweak_add_helper(secp256k1_ge *p, const unsigned char *tweak66) {
-    secp256k1_scalar term;
+static int secp521r1_ec_pubkey_tweak_add_helper(p521_ge *p, const unsigned char *tweak66) {
+    p521_scalar term;
     int overflow = 0;
     int ret;
-    secp256k1_scalar_set_b66(&term, tweak66, &overflow);
-    ret = !overflow && secp256k1_eckey_pubkey_tweak_add(p, &term);
-    secp256k1_scalar_clear(&term);
+    p521_scalar_set_b66(&term, tweak66, &overflow);
+    ret = !overflow && p521_eckey_pubkey_tweak_add(p, &term);
+    p521_scalar_clear(&term);
     return ret;
 }
 
 int secp521r1_ec_pubkey_tweak_add(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const unsigned char *tweak66) {
-    secp256k1_ge p;
+    p521_ge p;
     int ret = 0;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
@@ -700,59 +700,59 @@ int secp521r1_ec_pubkey_tweak_add(const secp521r1_context *ctx, secp521r1_pubkey
 }
 
 int secp521r1_ec_seckey_tweak_mul(const secp521r1_context *ctx, unsigned char *seckey66, const unsigned char *tweak66) {
-    secp256k1_scalar factor, sec;
+    p521_scalar factor, sec;
     int ret = 0;
     int overflow = 0;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(seckey66 != NULL);
     ARG_CHECK(tweak66 != NULL);
 
-    secp256k1_scalar_set_b66(&factor, tweak66, &overflow);
-    ret = secp256k1_scalar_set_b66_seckey(&sec, seckey66);
-    ret &= (int)(!overflow) & secp256k1_eckey_privkey_tweak_mul(&sec, &factor);
-    secp256k1_scalar_cmov(&sec, &secp256k1_scalar_zero, !ret);
-    secp256k1_scalar_get_b66(seckey66, &sec);
-    secp256k1_scalar_clear(&sec);
-    secp256k1_scalar_clear(&factor);
+    p521_scalar_set_b66(&factor, tweak66, &overflow);
+    ret = p521_scalar_set_b66_seckey(&sec, seckey66);
+    ret &= (int)(!overflow) & p521_eckey_privkey_tweak_mul(&sec, &factor);
+    p521_scalar_cmov(&sec, &p521_scalar_zero, !ret);
+    p521_scalar_get_b66(seckey66, &sec);
+    p521_scalar_clear(&sec);
+    p521_scalar_clear(&factor);
     return ret;
 }
 
 int secp521r1_ec_pubkey_tweak_mul(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const unsigned char *tweak66) {
-    secp256k1_ge p;
-    secp256k1_scalar factor;
+    p521_ge p;
+    p521_scalar factor;
     int ret = 0;
     int overflow = 0;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
     ARG_CHECK(tweak66 != NULL);
 
-    secp256k1_scalar_set_b66(&factor, tweak66, &overflow);
+    p521_scalar_set_b66(&factor, tweak66, &overflow);
     ret = !overflow && secp521r1_pubkey_load(ctx, &p, pubkey);
     memset(pubkey, 0, sizeof(*pubkey));
     if (ret) {
-        if (secp256k1_eckey_pubkey_tweak_mul(&p, &factor)) {
+        if (p521_eckey_pubkey_tweak_mul(&p, &factor)) {
             secp521r1_pubkey_save(pubkey, &p);
         } else {
             ret = 0;
         }
     }
-    secp256k1_scalar_clear(&factor);
+    p521_scalar_clear(&factor);
     return ret;
 }
 
 int secp521r1_context_randomize(secp521r1_context *ctx, const unsigned char *seed32) {
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(ctx != secp521r1_context_static);
-    if (secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx)) {
-        secp256k1_ecmult_gen_blind(&ctx->ecmult_gen_ctx, seed32);
+    if (p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx)) {
+        p521_ecmult_gen_blind(&ctx->ecmult_gen_ctx, seed32);
     }
     return 1;
 }
 
 int secp521r1_ec_pubkey_combine(const secp521r1_context *ctx, secp521r1_pubkey *pubnonce, const secp521r1_pubkey *const *pubnonces, size_t n) {
     size_t i;
-    secp256k1_gej Qj;
-    secp256k1_ge Q;
+    p521_gej Qj;
+    p521_ge Q;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubnonce != NULL);
@@ -760,18 +760,18 @@ int secp521r1_ec_pubkey_combine(const secp521r1_context *ctx, secp521r1_pubkey *
     ARG_CHECK(n >= 1);
     ARG_CHECK(pubnonces != NULL);
 
-    secp256k1_gej_set_infinity(&Qj);
+    p521_gej_set_infinity(&Qj);
     for (i = 0; i < n; i++) {
         ARG_CHECK(pubnonces[i] != NULL);
         if (!secp521r1_pubkey_load(ctx, &Q, pubnonces[i])) {
             return 0;
         }
-        secp256k1_gej_add_ge_var(&Qj, &Qj, &Q, NULL);
+        p521_gej_add_ge_var(&Qj, &Qj, &Q, NULL);
     }
-    if (secp256k1_gej_is_infinity(&Qj)) {
+    if (p521_gej_is_infinity(&Qj)) {
         return 0;
     }
-    secp256k1_ge_set_gej(&Q, &Qj);
+    p521_ge_set_gej(&Q, &Qj);
     secp521r1_pubkey_save(pubnonce, &Q);
     return 1;
 }

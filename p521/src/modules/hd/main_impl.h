@@ -22,7 +22,7 @@
 static const unsigned char p521_hd_header_priv[7] = { 'P', '5', '2', '1', 0x04, 0x01, 0x00 };
 static const unsigned char p521_hd_header_pub[7]  = { 'P', '5', '2', '1', 0x04, 0x01, 0x01 };
 
-static void p521_hd_key_id_ge(unsigned char *out32, secp256k1_ge *pk) {
+static void p521_hd_key_id_ge(unsigned char *out32, p521_ge *pk) {
     unsigned char pk_enc[66];
     p521_shake256 st;
     p521_eckey_pubkey_serialize_packed(pk, pk_enc);
@@ -33,7 +33,7 @@ static void p521_hd_key_id_ge(unsigned char *out32, secp256k1_ge *pk) {
 }
 
 int secp521r1_hd_key_id(const secp521r1_context *ctx, unsigned char *out32, const secp521r1_pubkey *pubkey) {
-    secp256k1_ge pk;
+    p521_ge pk;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(out32 != NULL);
     ARG_CHECK(pubkey != NULL);
@@ -47,7 +47,7 @@ int secp521r1_hd_key_id(const secp521r1_context *ctx, unsigned char *out32, cons
 int secp521r1_hd_master(const secp521r1_context *ctx, secp521r1_hd_xpriv *xpriv, const unsigned char *seed, size_t seedlen) {
     p521_shake256 st;
     unsigned char stream[130];
-    secp256k1_scalar d;
+    p521_scalar d;
     int ok;
 
     VERIFY_CHECK(ctx != NULL);
@@ -62,24 +62,24 @@ int secp521r1_hd_master(const secp521r1_context *ctx, secp521r1_hd_xpriv *xpriv,
     p521_shake256_v4_write_frame(&st, seed, seedlen);
     p521_shake256_v4_finish(&st, stream, 130);
 
-    secp256k1_scalar_set_b66_wide(&d, stream);
-    ok = !secp256k1_scalar_is_zero(&d);
+    p521_scalar_set_b66_wide(&d, stream);
+    ok = !p521_scalar_is_zero(&d);
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (ok) {
         memcpy(xpriv->data, p521_hd_header_priv, 7);
         xpriv->data[7] = 0; /* depth = 0 */
         memset(xpriv->data + 8, 0, 8); /* parent fp = 0, index = 0 */
         memcpy(xpriv->data + 16, stream + 66, 64); /* chaincode */
-        secp256k1_scalar_get_b66(xpriv->data + 80, &d);
+        p521_scalar_get_b66(xpriv->data + 80, &d);
     }
 
-    secp256k1_scalar_clear(&d);
+    p521_scalar_clear(&d);
     secp256k1_memclear_explicit(stream, sizeof(stream));
     return ok;
 }
 
-static int p521_hd_validate_xpriv(const secp521r1_hd_xpriv *xpriv, secp256k1_scalar *d) {
-    secp256k1_scalar_clear(d);
+static int p521_hd_validate_xpriv(const secp521r1_hd_xpriv *xpriv, p521_scalar *d) {
+    p521_scalar_clear(d);
     if (memcmp(xpriv->data, p521_hd_header_priv, 7) != 0) {
         return 0;
     }
@@ -89,10 +89,10 @@ static int p521_hd_validate_xpriv(const secp521r1_hd_xpriv *xpriv, secp256k1_sca
             return 0;
         }
     }
-    return secp256k1_scalar_set_b66_seckey(d, xpriv->data + 80);
+    return p521_scalar_set_b66_seckey(d, xpriv->data + 80);
 }
 
-static int p521_hd_validate_xpub(const secp521r1_hd_xpub *xpub, secp256k1_ge *pk) {
+static int p521_hd_validate_xpub(const secp521r1_hd_xpub *xpub, p521_ge *pk) {
     if (memcmp(xpub->data, p521_hd_header_pub, 7) != 0) {
         return 0;
     }
@@ -106,13 +106,13 @@ static int p521_hd_validate_xpub(const secp521r1_hd_xpub *xpub, secp256k1_ge *pk
 }
 
 int secp521r1_hd_xpub_from_xpriv(const secp521r1_context *ctx, secp521r1_hd_xpub *xpub, const secp521r1_hd_xpriv *xpriv) {
-    secp256k1_scalar d;
-    secp256k1_gej pj;
-    secp256k1_ge p;
+    p521_scalar d;
+    p521_gej pj;
+    p521_ge p;
     int ok;
 
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
+    ARG_CHECK(p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(xpub != NULL);
     memset(xpub, 0, sizeof(*xpub));
     ARG_CHECK(xpriv != NULL);
@@ -120,33 +120,33 @@ int secp521r1_hd_xpub_from_xpriv(const secp521r1_context *ctx, secp521r1_hd_xpub
     ok = p521_hd_validate_xpriv(xpriv, &d);
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (!ok) {
-        secp256k1_scalar_clear(&d);
+        p521_scalar_clear(&d);
         return 0;
     }
-    secp256k1_ecmult_gen(&ctx->ecmult_gen_ctx, &pj, &d);
-    secp256k1_ge_set_gej(&p, &pj);
+    p521_ecmult_gen(&ctx->ecmult_gen_ctx, &pj, &d);
+    p521_ge_set_gej(&p, &pj);
     secp521r1_declassify(ctx, &p, sizeof(p));
     memcpy(xpub->data, xpriv->data, 80);
     xpub->data[6] = 0x01; /* public */
     p521_eckey_pubkey_serialize_packed(&p, xpub->data + 80);
 
-    secp256k1_scalar_clear(&d);
-    secp256k1_gej_clear(&pj);
-    secp256k1_ge_clear(&p);
+    p521_scalar_clear(&d);
+    p521_gej_clear(&pj);
+    p521_ge_clear(&p);
     return 1;
 }
 
 int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *child, const secp521r1_hd_xpriv *parent, unsigned int index) {
-    secp256k1_scalar d, t, child_d;
-    secp256k1_gej pj;
-    secp256k1_ge p;
+    p521_scalar d, t, child_d;
+    p521_gej pj;
+    p521_ge p;
     p521_shake256 st;
     unsigned char stream[130], idx_be[4], key_id[32], pk_enc[66];
     secp521r1_hd_xpriv out;
     int ok;
 
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
+    ARG_CHECK(p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(child != NULL);
     ARG_CHECK(parent != NULL);
 
@@ -154,12 +154,12 @@ int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *c
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (!ok) {
         memset(child, 0, sizeof(*child));
-        secp256k1_scalar_clear(&d);
+        p521_scalar_clear(&d);
         return 0;
     }
 
-    secp256k1_ecmult_gen(&ctx->ecmult_gen_ctx, &pj, &d);
-    secp256k1_ge_set_gej(&p, &pj);
+    p521_ecmult_gen(&ctx->ecmult_gen_ctx, &pj, &d);
+    p521_ge_set_gej(&p, &pj);
     secp521r1_declassify(ctx, &p, sizeof(p));
     p521_eckey_pubkey_serialize_packed(&p, pk_enc);
     p521_hd_key_id_ge(key_id, &p);
@@ -178,9 +178,9 @@ int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *c
     }
     p521_shake256_v4_finish(&st, stream, 130);
 
-    secp256k1_scalar_set_b66_wide(&t, stream);
-    secp256k1_scalar_add(&child_d, &d, &t);
-    ok = (int)(!secp256k1_scalar_is_zero(&t)) & (int)(!secp256k1_scalar_is_zero(&child_d));
+    p521_scalar_set_b66_wide(&t, stream);
+    p521_scalar_add(&child_d, &d, &t);
+    ok = (int)(!p521_scalar_is_zero(&t)) & (int)(!p521_scalar_is_zero(&child_d));
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (ok) {
         memcpy(out.data, p521_hd_header_priv, 7);
@@ -188,18 +188,18 @@ int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *c
         memcpy(out.data + 8, key_id, 4);
         memcpy(out.data + 12, idx_be, 4);
         memcpy(out.data + 16, stream + 66, 64);
-        secp256k1_scalar_get_b66(out.data + 80, &child_d);
+        p521_scalar_get_b66(out.data + 80, &child_d);
         *child = out;
     } else {
         memset(child, 0, sizeof(*child));
     }
 
     secp256k1_memclear_explicit(&out, sizeof(out));
-    secp256k1_scalar_clear(&d);
-    secp256k1_scalar_clear(&t);
-    secp256k1_scalar_clear(&child_d);
-    secp256k1_gej_clear(&pj);
-    secp256k1_ge_clear(&p);
+    p521_scalar_clear(&d);
+    p521_scalar_clear(&t);
+    p521_scalar_clear(&child_d);
+    p521_gej_clear(&pj);
+    p521_ge_clear(&p);
     secp256k1_memclear_explicit(stream, sizeof(stream));
     secp256k1_memclear_explicit(pk_enc, sizeof(pk_enc));
     secp256k1_memclear_explicit(key_id, sizeof(key_id));
@@ -207,8 +207,8 @@ int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *c
 }
 
 int secp521r1_hd_derive_pub(const secp521r1_context *ctx, secp521r1_hd_xpub *child, const secp521r1_hd_xpub *parent, unsigned int index) {
-    secp256k1_ge p, child_p;
-    secp256k1_scalar t;
+    p521_ge p, child_p;
+    p521_scalar t;
     p521_shake256 st;
     unsigned char stream[130], idx_be[4], key_id[32];
     secp521r1_hd_xpub out;
@@ -231,9 +231,9 @@ int secp521r1_hd_derive_pub(const secp521r1_context *ctx, secp521r1_hd_xpub *chi
     p521_shake256_v4_write_frame(&st, idx_be, 4);
     p521_shake256_v4_finish(&st, stream, 130);
 
-    secp256k1_scalar_set_b66_wide(&t, stream);
+    p521_scalar_set_b66_wide(&t, stream);
     child_p = p;
-    if (secp256k1_scalar_is_zero(&t) || !secp256k1_eckey_pubkey_tweak_add(&child_p, &t)) {
+    if (p521_scalar_is_zero(&t) || !p521_eckey_pubkey_tweak_add(&child_p, &t)) {
         memset(child, 0, sizeof(*child));
         secp256k1_memclear_explicit(stream, sizeof(stream));
         return 0;
@@ -252,7 +252,7 @@ int secp521r1_hd_derive_pub(const secp521r1_context *ctx, secp521r1_hd_xpub *chi
 }
 
 int secp521r1_hd_xpriv_seckey(const secp521r1_context *ctx, unsigned char *seckey66, const secp521r1_hd_xpriv *xpriv) {
-    secp256k1_scalar d;
+    p521_scalar d;
     int ok;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(seckey66 != NULL);
@@ -261,16 +261,16 @@ int secp521r1_hd_xpriv_seckey(const secp521r1_context *ctx, unsigned char *secke
     ok = p521_hd_validate_xpriv(xpriv, &d);
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (!ok) {
-        secp256k1_scalar_clear(&d);
+        p521_scalar_clear(&d);
         return 0;
     }
     memcpy(seckey66, xpriv->data + 80, 66);
-    secp256k1_scalar_clear(&d);
+    p521_scalar_clear(&d);
     return 1;
 }
 
 int secp521r1_hd_xpub_pubkey(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const secp521r1_hd_xpub *xpub) {
-    secp256k1_ge p;
+    p521_ge p;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
     memset(pubkey, 0, sizeof(*pubkey));
@@ -283,7 +283,7 @@ int secp521r1_hd_xpub_pubkey(const secp521r1_context *ctx, secp521r1_pubkey *pub
 }
 
 int secp521r1_hd_xpriv_serialize(const secp521r1_context *ctx, unsigned char *out146, const secp521r1_hd_xpriv *xpriv) {
-    secp256k1_scalar d;
+    p521_scalar d;
     int ok;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(out146 != NULL);
@@ -292,17 +292,17 @@ int secp521r1_hd_xpriv_serialize(const secp521r1_context *ctx, unsigned char *ou
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (!ok) {
         memset(out146, 0, 146);
-        secp256k1_scalar_clear(&d);
+        p521_scalar_clear(&d);
         return 0;
     }
     memcpy(out146, xpriv->data, 146);
-    secp256k1_scalar_clear(&d);
+    p521_scalar_clear(&d);
     return 1;
 }
 
 int secp521r1_hd_xpriv_parse(const secp521r1_context *ctx, secp521r1_hd_xpriv *xpriv, const unsigned char *in146) {
     secp521r1_hd_xpriv tmp;
-    secp256k1_scalar d;
+    p521_scalar d;
     int ok;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(xpriv != NULL);
@@ -313,17 +313,17 @@ int secp521r1_hd_xpriv_parse(const secp521r1_context *ctx, secp521r1_hd_xpriv *x
     secp521r1_declassify(ctx, &ok, sizeof(ok));
     if (!ok) {
         secp256k1_memclear_explicit(&tmp, sizeof(tmp));
-        secp256k1_scalar_clear(&d);
+        p521_scalar_clear(&d);
         return 0;
     }
     *xpriv = tmp;
     secp256k1_memclear_explicit(&tmp, sizeof(tmp));
-    secp256k1_scalar_clear(&d);
+    p521_scalar_clear(&d);
     return 1;
 }
 
 int secp521r1_hd_xpub_serialize(const secp521r1_context *ctx, unsigned char *out146, const secp521r1_hd_xpub *xpub) {
-    secp256k1_ge p;
+    p521_ge p;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(out146 != NULL);
     ARG_CHECK(xpub != NULL);
@@ -337,7 +337,7 @@ int secp521r1_hd_xpub_serialize(const secp521r1_context *ctx, unsigned char *out
 
 int secp521r1_hd_xpub_parse(const secp521r1_context *ctx, secp521r1_hd_xpub *xpub, const unsigned char *in146) {
     secp521r1_hd_xpub tmp;
-    secp256k1_ge p;
+    p521_ge p;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(xpub != NULL);
     memset(xpub, 0, sizeof(*xpub));

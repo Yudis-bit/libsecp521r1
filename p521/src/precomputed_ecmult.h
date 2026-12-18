@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_PRECOMPUTED_ECMULT_H
-#define SECP256K1_PRECOMPUTED_ECMULT_H
+#ifndef P521_PRECOMPUTED_ECMULT_H
+#define P521_PRECOMPUTED_ECMULT_H
 
 #include "group.h"
 #include "util_local_visibility.h"
@@ -31,17 +31,17 @@ extern "C" {
 #    error "Unknown EXHAUSTIVE_TEST_ORDER"
 #  endif
 #  define ECMULT_TABLE_SIZE_G ECMULT_TABLE_SIZE(WINDOW_G)
-SECP256K1_LOCAL_VAR secp256k1_ge_storage p521_pre_g[ECMULT_TABLE_SIZE_G];
-SECP256K1_LOCAL_VAR secp256k1_ge_storage p521_pre_g_261[ECMULT_TABLE_SIZE_G];
+SECP256K1_LOCAL_VAR p521_ge_storage p521_pre_g[ECMULT_TABLE_SIZE_G];
+SECP256K1_LOCAL_VAR p521_ge_storage p521_pre_g_261[ECMULT_TABLE_SIZE_G];
 #else
 #  define WINDOW_G ECMULT_WINDOW_SIZE
 #  define ECMULT_TABLE_SIZE_G ECMULT_TABLE_SIZE(WINDOW_G)
-SECP256K1_LOCAL_VAR const secp256k1_ge_storage p521_pre_g[ECMULT_TABLE_SIZE_G];
-SECP256K1_LOCAL_VAR const secp256k1_ge_storage p521_pre_g_261[ECMULT_TABLE_SIZE_G];
+SECP256K1_LOCAL_VAR const p521_ge_storage p521_pre_g[ECMULT_TABLE_SIZE_G];
+SECP256K1_LOCAL_VAR const p521_ge_storage p521_pre_g_261[ECMULT_TABLE_SIZE_G];
 #endif
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* SECP256K1_PRECOMPUTED_ECMULT_H */
+#endif /* P521_PRECOMPUTED_ECMULT_H */

@@ -20,10 +20,10 @@ static const unsigned char p521_musig_keyagg_cache_magic[4] = { 0xf4, 0xad, 0xbb
 static void p521_musig_keyagg_cache_save(secp521r1_musig_keyagg_cache *cache, const p521_musig_keyagg_cache_internal *cache_i) {
     unsigned char *ptr = cache->data;
     memcpy(ptr, p521_musig_keyagg_cache_magic, 4); ptr += 4;
-    secp256k1_ge_to_bytes(ptr, &cache_i->pk); ptr += 132;
-    secp256k1_ge_to_bytes(ptr, &cache_i->second_pk); ptr += 132;
+    p521_ge_to_bytes(ptr, &cache_i->pk); ptr += 132;
+    p521_ge_to_bytes(ptr, &cache_i->second_pk); ptr += 132;
     memcpy(ptr, cache_i->pks_hash, 64); ptr += 64;
-    secp256k1_scalar_get_b66(ptr, &cache_i->tweak);
+    p521_scalar_get_b66(ptr, &cache_i->tweak);
 }
 
 static int p521_musig_keyagg_cache_load(const secp521r1_context *ctx, p521_musig_keyagg_cache_internal *cache_i, const secp521r1_musig_keyagg_cache *cache) {
@@ -31,33 +31,33 @@ static int p521_musig_keyagg_cache_load(const secp521r1_context *ctx, p521_musig
     int overflow = 0;
 
     ARG_CHECK(memcmp(ptr, p521_musig_keyagg_cache_magic, 4) == 0); ptr += 4;
-    if (!secp256k1_fe_set_bytes_limit(&cache_i->pk.x, ptr) ||
-        !secp256k1_fe_set_bytes_limit(&cache_i->pk.y, ptr + 66) ||
-        secp256k1_fe_is_zero(&cache_i->pk.y)) {
+    if (!p521_fe_set_bytes_limit(&cache_i->pk.x, ptr) ||
+        !p521_fe_set_bytes_limit(&cache_i->pk.y, ptr + 66) ||
+        p521_fe_is_zero(&cache_i->pk.y)) {
         ARG_CHECK(0);
     }
     cache_i->pk.infinity = 0;
-    ARG_CHECK(secp256k1_ge_is_valid_var(&cache_i->pk));
+    ARG_CHECK(p521_ge_is_valid_var(&cache_i->pk));
     ptr += 132;
 
-    if (!secp256k1_fe_set_bytes_limit(&cache_i->second_pk.x, ptr) ||
-        !secp256k1_fe_set_bytes_limit(&cache_i->second_pk.y, ptr + 66) ||
-        secp256k1_fe_is_zero(&cache_i->second_pk.y)) {
+    if (!p521_fe_set_bytes_limit(&cache_i->second_pk.x, ptr) ||
+        !p521_fe_set_bytes_limit(&cache_i->second_pk.y, ptr + 66) ||
+        p521_fe_is_zero(&cache_i->second_pk.y)) {
         ARG_CHECK(0);
     }
     cache_i->second_pk.infinity = 0;
-    ARG_CHECK(secp256k1_ge_is_valid_var(&cache_i->second_pk));
+    ARG_CHECK(p521_ge_is_valid_var(&cache_i->second_pk));
     ptr += 132;
 
     memcpy(cache_i->pks_hash, ptr, 64); ptr += 64;
-    secp256k1_scalar_set_b66(&cache_i->tweak, ptr, &overflow);
+    p521_scalar_set_b66(&cache_i->tweak, ptr, &overflow);
     ARG_CHECK(!overflow);
     return 1;
 }
 
-static int p521_musig_keyaggcoef_internal(secp256k1_scalar *r, const unsigned char *pks_hash64, const unsigned char *pk_enc66, int is_second) {
+static int p521_musig_keyaggcoef_internal(p521_scalar *r, const unsigned char *pks_hash64, const unsigned char *pk_enc66, int is_second) {
     if (is_second) {
-        secp256k1_scalar_set_int(r, 1);
+        p521_scalar_set_int(r, 1);
         return 1;
     } else {
         p521_shake256 st;
@@ -66,15 +66,15 @@ static int p521_musig_keyaggcoef_internal(secp256k1_scalar *r, const unsigned ch
         p521_shake256_v4_write_frame(&st, pks_hash64, 64);
         p521_shake256_v4_write_frame(&st, pk_enc66, 66);
         p521_shake256_v4_finish(&st, buf, 66);
-        secp256k1_scalar_set_b66_wide(r, buf);
+        p521_scalar_set_b66_wide(r, buf);
         secp256k1_memclear_explicit(buf, sizeof(buf));
-        return !secp256k1_scalar_is_zero(r);
+        return !p521_scalar_is_zero(r);
     }
 }
 
-static void p521_musig_keyaggcoef(secp256k1_scalar *r, const p521_musig_keyagg_cache_internal *cache_i, secp256k1_ge *pk) {
+static void p521_musig_keyaggcoef(p521_scalar *r, const p521_musig_keyagg_cache_internal *cache_i, p521_ge *pk) {
     unsigned char pk_enc[66];
-    int is_second = secp256k1_ge_eq_var(pk, &cache_i->second_pk);
+    int is_second = p521_ge_eq_var(pk, &cache_i->second_pk);
     p521_eckey_pubkey_serialize_packed(pk, pk_enc);
     p521_musig_keyaggcoef_internal(r, cache_i->pks_hash, pk_enc, is_second);
 }
@@ -85,7 +85,7 @@ typedef struct {
     const secp521r1_pubkey *const *pks;
 } p521_musig_pubkey_agg_ecmult_data;
 
-static int p521_musig_pubkey_agg_callback(secp256k1_scalar *sc, secp256k1_ge *pt, size_t idx, void *data) {
+static int p521_musig_pubkey_agg_callback(p521_scalar *sc, p521_ge *pt, size_t idx, void *data) {
     p521_musig_pubkey_agg_ecmult_data *d = (p521_musig_pubkey_agg_ecmult_data *)data;
     unsigned char pk_enc[66];
     if (!secp521r1_pubkey_load(d->ctx, pt, d->pks[idx])) {
@@ -99,8 +99,8 @@ int secp521r1_musig_pubkey_agg(const secp521r1_context *ctx, secp521r1_pubkey *a
     p521_musig_pubkey_agg_ecmult_data data;
     p521_musig_keyagg_cache_internal cache_i;
     p521_shake256 st;
-    secp256k1_gej pkj;
-    secp256k1_ge second_pk;
+    p521_gej pkj;
+    p521_ge second_pk;
     size_t i, j;
 
     VERIFY_CHECK(ctx != NULL);
@@ -117,7 +117,7 @@ int secp521r1_musig_pubkey_agg(const secp521r1_context *ctx, secp521r1_pubkey *a
         p521_shake256_write(&st, lenbuf, 8);
     }
     for (i = 0; i < n_pubkeys; i++) {
-        secp256k1_ge pk;
+        p521_ge pk;
         unsigned char pk_enc[66];
         ARG_CHECK(pubkeys[i] != NULL);
         if (!secp521r1_pubkey_load(ctx, &pk, pubkeys[i])) {
@@ -142,16 +142,16 @@ int secp521r1_musig_pubkey_agg(const secp521r1_context *ctx, secp521r1_pubkey *a
     data.ctx = ctx;
     data.pks = pubkeys;
 
-    if (!secp256k1_ecmult_multi_var(&ctx->error_callback, NULL, &pkj, NULL, p521_musig_pubkey_agg_callback, &data, n_pubkeys)) {
+    if (!p521_ecmult_multi_var(&ctx->error_callback, NULL, &pkj, NULL, p521_musig_pubkey_agg_callback, &data, n_pubkeys)) {
         return 0;
     }
-    if (secp256k1_gej_is_infinity(&pkj)) {
+    if (p521_gej_is_infinity(&pkj)) {
         return 0;
     }
-    secp256k1_ge_set_gej_var(&cache_i.pk, &pkj);
+    p521_ge_set_gej_var(&cache_i.pk, &pkj);
     cache_i.second_pk = second_pk;
     memcpy(cache_i.pks_hash, data.pks_hash, 64);
-    secp256k1_scalar_set_int(&cache_i.tweak, 0);
+    p521_scalar_set_int(&cache_i.tweak, 0);
 
     if (keyagg_cache != NULL) {
         p521_musig_keyagg_cache_save(keyagg_cache, &cache_i);
@@ -178,7 +178,7 @@ int secp521r1_musig_pubkey_get(const secp521r1_context *ctx, secp521r1_pubkey *a
 
 int secp521r1_musig_pubkey_ec_tweak_add(const secp521r1_context *ctx, secp521r1_pubkey *output_pubkey, secp521r1_musig_keyagg_cache *keyagg_cache, const unsigned char *tweak66) {
     p521_musig_keyagg_cache_internal cache_i;
-    secp256k1_scalar t;
+    p521_scalar t;
     int overflow = 0;
 
     VERIFY_CHECK(ctx != NULL);
@@ -189,14 +189,14 @@ int secp521r1_musig_pubkey_ec_tweak_add(const secp521r1_context *ctx, secp521r1_
     if (!p521_musig_keyagg_cache_load(ctx, &cache_i, keyagg_cache)) {
         return 0;
     }
-    secp256k1_scalar_set_b66(&t, tweak66, &overflow);
+    p521_scalar_set_b66(&t, tweak66, &overflow);
     if (overflow) {
         return 0;
     }
-    if (!secp256k1_eckey_pubkey_tweak_add(&cache_i.pk, &t)) {
+    if (!p521_eckey_pubkey_tweak_add(&cache_i.pk, &t)) {
         return 0;
     }
-    secp256k1_scalar_add(&cache_i.tweak, &cache_i.tweak, &t);
+    p521_scalar_add(&cache_i.tweak, &cache_i.tweak, &t);
     p521_musig_keyagg_cache_save(keyagg_cache, &cache_i);
     if (output_pubkey != NULL) {
         secp521r1_pubkey_save(output_pubkey, &cache_i.pk);

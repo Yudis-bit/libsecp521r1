@@ -4,13 +4,13 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_ECMULT_CONST_H
-#define SECP256K1_ECMULT_CONST_H
+#ifndef P521_ECMULT_CONST_H
+#define P521_ECMULT_CONST_H
 
 #include "scalar.h"
 #include "group.h"
 
 /* Constant-time scalar multiplication: r = q * a (constant time in q, not a). */
-static void secp256k1_ecmult_const(secp256k1_gej *r, const secp256k1_ge *a, const secp256k1_scalar *q);
+static void p521_ecmult_const(p521_gej *r, const p521_ge *a, const p521_scalar *q);
 
-#endif /* SECP256K1_ECMULT_CONST_H */
+#endif /* P521_ECMULT_CONST_H */

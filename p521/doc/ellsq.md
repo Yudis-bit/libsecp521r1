@@ -43,4 +43,4 @@ $F: \mathbb{F}_p \to E(\mathbb{F}_p)$ with $Z = -4$.
      encoding for a given `seckey66`; callers relying on censorship resistance or
      unlinkability across sessions MUST pass fresh 32-byte randomness.
    - `secp521r1_ellsq_xdh` performs scalar multiplication in constant time via
-     `secp256k1_ecmult_const`.
+     `p521_ecmult_const`.

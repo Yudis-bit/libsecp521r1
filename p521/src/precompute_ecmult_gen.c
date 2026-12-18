@@ -15,7 +15,7 @@
 #include "ecmult_gen_compute_table_impl.h"
 #include "precomputed_ecmult_gen.h"
 
-static void print_fe32(FILE *fp, const secp256k1_fe_storage *f) {
+static void print_fe32(FILE *fp, const p521_fe_storage *f) {
     uint32_t w[17];
     int i;
 #if defined(SECP256K1_WIDEMUL_INT64)
@@ -38,9 +38,9 @@ int main(int argc, char **argv) {
     const char *out_path = (argc > 1) ? argv[1] : "src/precomputed_ecmult_gen.c";
     FILE *fp;
     int b, p;
-    secp256k1_ge_storage table[COMB_BLOCKS][COMB_POINTS];
+    p521_ge_storage table[COMB_BLOCKS][COMB_POINTS];
 
-    secp256k1_ecmult_gen_compute_table(&table[0][0], &secp256k1_ge_const_g, COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
+    p521_ecmult_gen_compute_table(&table[0][0], &p521_ge_const_g, COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
 
     fp = fopen(out_path, "w");
     if (fp == NULL) {
@@ -52,9 +52,9 @@ int main(int argc, char **argv) {
             COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
     fprintf(fp, "#include \"precomputed_ecmult_gen.h\"\n\n");
     fprintf(fp, "#if defined(EXHAUSTIVE_TEST_ORDER)\n");
-    fprintf(fp, "secp256k1_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];\n");
+    fprintf(fp, "p521_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];\n");
     fprintf(fp, "#else\n");
-    fprintf(fp, "const secp256k1_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS] = {\n");
+    fprintf(fp, "const p521_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS] = {\n");
     for (b = 0; b < COMB_BLOCKS; b++) {
         fprintf(fp, "    {\n");
         for (p = 0; p < COMB_POINTS; p++) {

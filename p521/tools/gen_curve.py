@@ -130,7 +130,7 @@ def emit_secp521r1_h():
     # secp256k1 ecmult_const uses odd-only wNAF with skew:
     # For scalar s in [0, n-1], skew = 1 if s even else 0; s' = s + skew (odd).
     # Write s' = sum_{i=0}^{130} d_i * 2^(4*i) with d_i in {+-1, +-3, ..., +-15}
-    # Directly via secp256k1_wnaf_const (bitlen = 521 -> 131 buckets)!
+    # Directly via p521_wnaf_const (bitlen = 521 -> 131 buckets)!
     # No GLV offset needed on P-521.
 
     p_bytes = p.to_bytes(66, "big")

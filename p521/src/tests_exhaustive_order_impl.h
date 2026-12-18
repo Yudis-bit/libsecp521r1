@@ -46,9 +46,9 @@ static void check_fail(const char *msg, int idx, int line) {
 } while (0)
 
 static void ex_scalar_bytes(unsigned char out[66], int v) {
-    secp256k1_scalar sc;
-    secp256k1_scalar_set_int(&sc, (unsigned int)v);
-    secp256k1_scalar_get_b66(out, &sc);
+    p521_scalar sc;
+    p521_scalar_set_int(&sc, (unsigned int)v);
+    p521_scalar_get_b66(out, &sc);
 }
 
 static int ex_ecdsa_nonce_smallint(
@@ -74,116 +74,116 @@ static int ex_ecdsa_nonce_smallint(
 static void ex_test_scalar(void) {
     int a, b;
     for (a = 0; a < EXHAUSTIVE_TEST_ORDER; a++) {
-        secp256k1_scalar sa, neg, half, inv, tmp;
+        p521_scalar sa, neg, half, inv, tmp;
         unsigned char buf[66];
         int over = -1;
 
-        secp256k1_scalar_set_int(&sa, (unsigned int)a);
-        secp256k1_scalar_get_b66(buf, &sa);
-        secp256k1_scalar_set_b66(&tmp, buf, &over);
-        CHECK_EX(over == 0 && secp256k1_scalar_eq(&tmp, &sa), "ex scalar bytes rt", a);
-        CHECK_EX(secp256k1_scalar_is_zero(&sa) == (a == 0), "ex scalar is_zero", a);
-        CHECK_EX(secp256k1_scalar_is_one(&sa) == (a == 1), "ex scalar is_one", a);
-        CHECK_EX(secp256k1_scalar_is_high(&sa) == (a > EXHAUSTIVE_TEST_ORDER / 2), "ex scalar is_high", a);
+        p521_scalar_set_int(&sa, (unsigned int)a);
+        p521_scalar_get_b66(buf, &sa);
+        p521_scalar_set_b66(&tmp, buf, &over);
+        CHECK_EX(over == 0 && p521_scalar_eq(&tmp, &sa), "ex scalar bytes rt", a);
+        CHECK_EX(p521_scalar_is_zero(&sa) == (a == 0), "ex scalar is_zero", a);
+        CHECK_EX(p521_scalar_is_one(&sa) == (a == 1), "ex scalar is_one", a);
+        CHECK_EX(p521_scalar_is_high(&sa) == (a > EXHAUSTIVE_TEST_ORDER / 2), "ex scalar is_high", a);
 
-        secp256k1_scalar_negate(&neg, &sa);
-        secp256k1_scalar_add(&tmp, &sa, &neg);
-        CHECK_EX(secp256k1_scalar_is_zero(&tmp), "ex scalar a + (-a) == 0", a);
+        p521_scalar_negate(&neg, &sa);
+        p521_scalar_add(&tmp, &sa, &neg);
+        CHECK_EX(p521_scalar_is_zero(&tmp), "ex scalar a + (-a) == 0", a);
 
-        secp256k1_scalar_half(&half, &sa);
-        secp256k1_scalar_add(&tmp, &half, &half);
-        CHECK_EX(secp256k1_scalar_eq(&tmp, &sa), "ex scalar 2*half == a", a);
+        p521_scalar_half(&half, &sa);
+        p521_scalar_add(&tmp, &half, &half);
+        CHECK_EX(p521_scalar_eq(&tmp, &sa), "ex scalar 2*half == a", a);
 
-        secp256k1_scalar_inverse(&inv, &sa);
+        p521_scalar_inverse(&inv, &sa);
         if (a == 0) {
-            CHECK_EX(secp256k1_scalar_is_zero(&inv), "ex scalar inv(0) == 0", a);
+            CHECK_EX(p521_scalar_is_zero(&inv), "ex scalar inv(0) == 0", a);
         } else {
-            secp256k1_scalar_mul(&tmp, &sa, &inv);
-            CHECK_EX(secp256k1_scalar_is_one(&tmp), "ex scalar a*inv == 1", a);
+            p521_scalar_mul(&tmp, &sa, &inv);
+            CHECK_EX(p521_scalar_is_one(&tmp), "ex scalar a*inv == 1", a);
         }
 
         for (b = 0; b < EXHAUSTIVE_TEST_ORDER; b++) {
-            secp256k1_scalar sb, sum, prod;
+            p521_scalar sb, sum, prod;
             int ov;
-            secp256k1_scalar_set_int(&sb, (unsigned int)b);
-            ov = secp256k1_scalar_add(&sum, &sa, &sb);
+            p521_scalar_set_int(&sb, (unsigned int)b);
+            ov = p521_scalar_add(&sum, &sa, &sb);
             CHECK_EX(ov == (a + b >= EXHAUSTIVE_TEST_ORDER), "ex scalar add ov", a * EXHAUSTIVE_TEST_ORDER + b);
             CHECK_EX((int)sum == (a + b) % EXHAUSTIVE_TEST_ORDER, "ex scalar add val", a * EXHAUSTIVE_TEST_ORDER + b);
-            secp256k1_scalar_mul(&prod, &sa, &sb);
+            p521_scalar_mul(&prod, &sa, &sb);
             CHECK_EX((int)prod == (a * b) % EXHAUSTIVE_TEST_ORDER, "ex scalar mul val", a * EXHAUSTIVE_TEST_ORDER + b);
         }
     }
 }
 
-static void ex_test_group(const secp256k1_ge *group, const secp256k1_gej *groupj) {
+static void ex_test_group(const p521_ge *group, const p521_gej *groupj) {
     int i, j;
     for (i = 0; i < EXHAUSTIVE_TEST_ORDER; i++) {
-        secp256k1_gej d_ct, d_vt, neg_j;
-        secp256k1_ge d_ge, neg_ge;
+        p521_gej d_ct, d_vt, neg_j;
+        p521_ge d_ge, neg_ge;
 
-        secp256k1_gej_double(&d_ct, &groupj[i]);
-        secp256k1_gej_double_var(&d_vt, &groupj[i], NULL);
-        CHECK_EX(secp256k1_gej_eq_var(&d_ct, &groupj[(2 * i) % EXHAUSTIVE_TEST_ORDER]), "ex double CT", i);
-        CHECK_EX(secp256k1_gej_eq_var(&d_vt, &groupj[(2 * i) % EXHAUSTIVE_TEST_ORDER]), "ex double VT", i);
+        p521_gej_double(&d_ct, &groupj[i]);
+        p521_gej_double_var(&d_vt, &groupj[i], NULL);
+        CHECK_EX(p521_gej_eq_var(&d_ct, &groupj[(2 * i) % EXHAUSTIVE_TEST_ORDER]), "ex double CT", i);
+        CHECK_EX(p521_gej_eq_var(&d_vt, &groupj[(2 * i) % EXHAUSTIVE_TEST_ORDER]), "ex double VT", i);
 
-        secp256k1_gej_neg(&neg_j, &groupj[i]);
-        CHECK_EX(secp256k1_gej_eq_var(&neg_j, &groupj[(EXHAUSTIVE_TEST_ORDER - i) % EXHAUSTIVE_TEST_ORDER]), "ex gej_neg", i);
-        secp256k1_ge_neg(&neg_ge, &group[i]);
-        CHECK_EX(secp256k1_ge_eq_var(&neg_ge, &group[(EXHAUSTIVE_TEST_ORDER - i) % EXHAUSTIVE_TEST_ORDER]), "ex ge_neg", i);
+        p521_gej_neg(&neg_j, &groupj[i]);
+        CHECK_EX(p521_gej_eq_var(&neg_j, &groupj[(EXHAUSTIVE_TEST_ORDER - i) % EXHAUSTIVE_TEST_ORDER]), "ex gej_neg", i);
+        p521_ge_neg(&neg_ge, &group[i]);
+        CHECK_EX(p521_ge_eq_var(&neg_ge, &group[(EXHAUSTIVE_TEST_ORDER - i) % EXHAUSTIVE_TEST_ORDER]), "ex ge_neg", i);
         (void)d_ge;
 
         for (j = 0; j < EXHAUSTIVE_TEST_ORDER; j++) {
             int sum_idx = (i + j) % EXHAUSTIVE_TEST_ORDER;
-            secp256k1_gej s_var, s_ge_var, s_ge_ct;
-            secp256k1_gej_add_var(&s_var, &groupj[i], &groupj[j], NULL);
-            CHECK_EX(secp256k1_gej_eq_var(&s_var, &groupj[sum_idx]), "ex gej_add_var", i * EXHAUSTIVE_TEST_ORDER + j);
-            secp256k1_gej_add_ge_var(&s_ge_var, &groupj[i], &group[j], NULL);
-            CHECK_EX(secp256k1_gej_eq_var(&s_ge_var, &groupj[sum_idx]), "ex gej_add_ge_var", i * EXHAUSTIVE_TEST_ORDER + j);
+            p521_gej s_var, s_ge_var, s_ge_ct;
+            p521_gej_add_var(&s_var, &groupj[i], &groupj[j], NULL);
+            CHECK_EX(p521_gej_eq_var(&s_var, &groupj[sum_idx]), "ex gej_add_var", i * EXHAUSTIVE_TEST_ORDER + j);
+            p521_gej_add_ge_var(&s_ge_var, &groupj[i], &group[j], NULL);
+            CHECK_EX(p521_gej_eq_var(&s_ge_var, &groupj[sum_idx]), "ex gej_add_ge_var", i * EXHAUSTIVE_TEST_ORDER + j);
             if (j != 0) {
                 /* Brier-Joye CT unified addition requires non-infinity affine b. */
-                secp256k1_gej_add_ge(&s_ge_ct, &groupj[i], &group[j]);
-                CHECK_EX(secp256k1_gej_eq_var(&s_ge_ct, &groupj[sum_idx]), "ex gej_add_ge CT", i * EXHAUSTIVE_TEST_ORDER + j);
+                p521_gej_add_ge(&s_ge_ct, &groupj[i], &group[j]);
+                CHECK_EX(p521_gej_eq_var(&s_ge_ct, &groupj[sum_idx]), "ex gej_add_ge CT", i * EXHAUSTIVE_TEST_ORDER + j);
             }
         }
     }
 }
 
-static void ex_test_ecmult(const secp521r1_context *ctx, const secp256k1_ge *group, const secp256k1_gej *groupj) {
+static void ex_test_ecmult(const secp521r1_context *ctx, const p521_ge *group, const p521_gej *groupj) {
     int a, b, p;
     for (a = 0; a < EXHAUSTIVE_TEST_ORDER; a++) {
-        secp256k1_scalar sa;
-        secp256k1_gej res;
-        secp256k1_scalar_set_int(&sa, (unsigned int)a);
+        p521_scalar sa;
+        p521_gej res;
+        p521_scalar_set_int(&sa, (unsigned int)a);
 
         /* ecmult_gen */
-        secp256k1_ecmult_gen(&ctx->ecmult_gen_ctx, &res, &sa);
-        CHECK_EX(secp256k1_gej_eq_var(&res, &groupj[a]), "ex ecmult_gen", a);
+        p521_ecmult_gen(&ctx->ecmult_gen_ctx, &res, &sa);
+        CHECK_EX(p521_gej_eq_var(&res, &groupj[a]), "ex ecmult_gen", a);
 
         /* ecmult_const over all points and all scalars */
         for (p = 1; p < EXHAUSTIVE_TEST_ORDER; p++) {
             int expected = (a * p) % EXHAUSTIVE_TEST_ORDER;
-            secp256k1_ecmult_const(&res, &group[p], &sa);
-            CHECK_EX(secp256k1_gej_eq_var(&res, &groupj[expected]), "ex ecmult_const", a * EXHAUSTIVE_TEST_ORDER + p);
+            p521_ecmult_const(&res, &group[p], &sa);
+            CHECK_EX(p521_gej_eq_var(&res, &groupj[expected]), "ex ecmult_const", a * EXHAUSTIVE_TEST_ORDER + p);
         }
 
         /* ecmult(a * P + b * G) across multiple/all base points and p521_ecmult_verify_antipa */
         for (b = 0; b < EXHAUSTIVE_TEST_ORDER; b++) {
-            secp256k1_scalar sb, sc;
+            p521_scalar sb, sc;
             int step = (EXHAUSTIVE_TEST_ORDER <= 17) ? 1 : 7;
             int expected;
-            secp256k1_scalar_set_int(&sb, (unsigned int)b);
+            p521_scalar_set_int(&sb, (unsigned int)b);
             for (p = 1; p < EXHAUSTIVE_TEST_ORDER; p += step) {
                 expected = (a * p + b) % EXHAUSTIVE_TEST_ORDER;
-                secp256k1_ecmult(&res, &groupj[p], &sa, &sb);
-                CHECK_EX(secp256k1_gej_eq_var(&res, &groupj[expected]), "ex ecmult", (a * EXHAUSTIVE_TEST_ORDER + b) * EXHAUSTIVE_TEST_ORDER + p);
+                p521_ecmult(&res, &groupj[p], &sa, &sb);
+                CHECK_EX(p521_gej_eq_var(&res, &groupj[expected]), "ex ecmult", (a * EXHAUSTIVE_TEST_ORDER + b) * EXHAUSTIVE_TEST_ORDER + p);
             }
 
             /* Antipa verify multiply: a*group[2] - b*group[3] + 5*G */
-            secp256k1_scalar_set_int(&sc, 5U);
+            p521_scalar_set_int(&sc, 5U);
             p521_ecmult_verify_antipa(&res, &group[2 % EXHAUSTIVE_TEST_ORDER], &sa,
                                       &group[3 % EXHAUSTIVE_TEST_ORDER], &sb, 1, &sc);
             expected = (a * (2 % EXHAUSTIVE_TEST_ORDER) + (EXHAUSTIVE_TEST_ORDER - (b * (3 % EXHAUSTIVE_TEST_ORDER)) % EXHAUSTIVE_TEST_ORDER) + 5) % EXHAUSTIVE_TEST_ORDER;
-            CHECK_EX(secp256k1_gej_eq_var(&res, &groupj[expected]), "ex antipa", a * EXHAUSTIVE_TEST_ORDER + b);
+            CHECK_EX(p521_gej_eq_var(&res, &groupj[expected]), "ex antipa", a * EXHAUSTIVE_TEST_ORDER + b);
         }
     }
 }
@@ -367,16 +367,16 @@ static void ex_test_modules(const secp521r1_context *ctx) {
 
 int main(void) {
     secp521r1_context *ctx;
-    secp256k1_ge group[EXHAUSTIVE_TEST_ORDER];
-    secp256k1_gej groupj[EXHAUSTIVE_TEST_ORDER];
+    p521_ge group[EXHAUSTIVE_TEST_ORDER];
+    p521_gej groupj[EXHAUSTIVE_TEST_ORDER];
     unsigned char seed[32];
     int i;
 
     printf("Running true EXHAUSTIVE_TEST_ORDER=%d tests on genuine a=-3 P-521 field curve...\n", EXHAUSTIVE_TEST_ORDER);
 
     /* Populate runtime precomputed tables for the small-order generator. */
-    secp256k1_ecmult_compute_two_tables(p521_pre_g, p521_pre_g_261, WINDOW_G, &secp256k1_ge_const_g);
-    secp256k1_ecmult_gen_compute_table(&p521_ecmult_gen_prec_table[0][0], &secp256k1_ge_const_g, COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
+    p521_ecmult_compute_two_tables(p521_pre_g, p521_pre_g_261, WINDOW_G, &p521_ge_const_g);
+    p521_ecmult_gen_compute_table(&p521_ecmult_gen_prec_table[0][0], &p521_ge_const_g, COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
 
     ctx = secp521r1_context_create(SECP521R1_CONTEXT_NONE);
     CHECK_EX(ctx != NULL, "ctx create", 0);
@@ -384,18 +384,18 @@ int main(void) {
     CHECK_EX(secp521r1_context_randomize(ctx, seed) == 1, "ctx randomize", 0);
 
     /* Enumerate entire subgroup {0*G, 1*G, ..., (ORDER-1)*G}. */
-    secp256k1_ge_set_infinity(&group[0]);
-    secp256k1_gej_set_infinity(&groupj[0]);
+    p521_ge_set_infinity(&group[0]);
+    p521_gej_set_infinity(&groupj[0]);
     for (i = 1; i < EXHAUSTIVE_TEST_ORDER; i++) {
-        secp256k1_gej_add_ge_var(&groupj[i], &groupj[i - 1], &secp256k1_ge_const_g, NULL);
-        CHECK_EX(!secp256k1_gej_is_infinity(&groupj[i]), "subgroup non-inf", i);
-        secp256k1_ge_set_gej_var(&group[i], &groupj[i]);
-        CHECK_EX(secp256k1_ge_is_valid_var(&group[i]), "subgroup on curve", i);
+        p521_gej_add_ge_var(&groupj[i], &groupj[i - 1], &p521_ge_const_g, NULL);
+        CHECK_EX(!p521_gej_is_infinity(&groupj[i]), "subgroup non-inf", i);
+        p521_ge_set_gej_var(&group[i], &groupj[i]);
+        CHECK_EX(p521_ge_is_valid_var(&group[i]), "subgroup on curve", i);
     }
     {
-        secp256k1_gej wrap;
-        secp256k1_gej_add_ge_var(&wrap, &groupj[EXHAUSTIVE_TEST_ORDER - 1], &secp256k1_ge_const_g, NULL);
-        CHECK_EX(secp256k1_gej_is_infinity(&wrap), "ORDER*G == O", EXHAUSTIVE_TEST_ORDER);
+        p521_gej wrap;
+        p521_gej_add_ge_var(&wrap, &groupj[EXHAUSTIVE_TEST_ORDER - 1], &p521_ge_const_g, NULL);
+        CHECK_EX(p521_gej_is_infinity(&wrap), "ORDER*G == O", EXHAUSTIVE_TEST_ORDER);
     }
 
     ex_test_scalar();

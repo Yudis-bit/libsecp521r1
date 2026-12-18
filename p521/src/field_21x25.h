@@ -3,8 +3,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_FIELD_REPR_H
-#define SECP256K1_FIELD_REPR_H
+#ifndef P521_FIELD_REPR_H
+#define P521_FIELD_REPR_H
 
 #include <stdint.h>
 #include "curves/secp521r1.h"
@@ -15,12 +15,12 @@
 
 typedef struct {
     uint32_t n[P521_FE_N];
-    SECP256K1_FE_VERIFY_FIELDS
-} secp256k1_fe;
+    P521_FE_VERIFY_FIELDS
+} p521_fe;
 
 typedef struct {
     uint32_t n[P521_FE_WORDS];
-} secp256k1_fe_storage;
+} p521_fe_storage;
 
 /* Portable 17 x uint32_t (little-endian words w0..w16) -> 17 x uint32_t storage initializer. */
 #define P521_FE_STORAGE_CONST(w16,w15,w14,w13,w12,w11,w10,w9,w8,w7,w6,w5,w4,w3,w2,w1,w0) {{ \
@@ -31,4 +31,4 @@ typedef struct {
     (uint32_t)(w16) \
 }}
 
-#endif /* SECP256K1_FIELD_REPR_H */
+#endif /* P521_FIELD_REPR_H */

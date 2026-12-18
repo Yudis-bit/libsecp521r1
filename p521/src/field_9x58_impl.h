@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_FIELD_REPR_IMPL_H
-#define SECP256K1_FIELD_REPR_IMPL_H
+#ifndef P521_FIELD_REPR_IMPL_H
+#define P521_FIELD_REPR_IMPL_H
 
 #include "checkmem.h"
 #include "util.h"
@@ -16,7 +16,7 @@
 #include "curves/secp521r1_field_mul.h"
 
 #ifdef VERIFY
-static void secp256k1_fe_impl_verify(const secp256k1_fe *a) {
+static void p521_fe_impl_verify(const p521_fe *a) {
     const uint64_t *d = a->n;
     int m = a->normalized ? 1 : 2 * a->magnitude;
     int i;
@@ -32,7 +32,7 @@ static void secp256k1_fe_impl_verify(const secp256k1_fe *a) {
 }
 #endif
 
-static void secp256k1_fe_impl_get_bounds(secp256k1_fe *r, int m) {
+static void p521_fe_impl_get_bounds(p521_fe *r, int m) {
     int i;
     for (i = 0; i < 8; i++) {
         r->n[i] = P521_FE_M * (uint64_t)(2 * m);
@@ -40,7 +40,7 @@ static void secp256k1_fe_impl_get_bounds(secp256k1_fe *r, int m) {
     r->n[8] = P521_FE_TOPM * (uint64_t)(2 * m);
 }
 
-static void secp256k1_fe_impl_normalize(secp256k1_fe *r) {
+static void p521_fe_impl_normalize(p521_fe *r) {
     uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
     uint64_t t5 = r->n[5], t6 = r->n[6], t7 = r->n[7], t8 = r->n[8];
     uint64_t m, x;
@@ -81,7 +81,7 @@ static void secp256k1_fe_impl_normalize(secp256k1_fe *r) {
     r->n[5] = t5; r->n[6] = t6; r->n[7] = t7; r->n[8] = t8;
 }
 
-static void secp256k1_fe_impl_normalize_weak(secp256k1_fe *r) {
+static void p521_fe_impl_normalize_weak(p521_fe *r) {
     uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
     uint64_t t5 = r->n[5], t6 = r->n[6], t7 = r->n[7], t8 = r->n[8];
     uint64_t x = t8 >> 57; t8 &= P521_FE_TOPM;
@@ -100,7 +100,7 @@ static void secp256k1_fe_impl_normalize_weak(secp256k1_fe *r) {
     r->n[5] = t5; r->n[6] = t6; r->n[7] = t7; r->n[8] = t8;
 }
 
-static void secp256k1_fe_impl_normalize_var(secp256k1_fe *r) {
+static void p521_fe_impl_normalize_var(p521_fe *r) {
     uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
     uint64_t t5 = r->n[5], t6 = r->n[6], t7 = r->n[7], t8 = r->n[8];
     uint64_t m, x;
@@ -136,7 +136,7 @@ static void secp256k1_fe_impl_normalize_var(secp256k1_fe *r) {
     r->n[5] = t5; r->n[6] = t6; r->n[7] = t7; r->n[8] = t8;
 }
 
-static int secp256k1_fe_impl_normalizes_to_zero(const secp256k1_fe *r) {
+static int p521_fe_impl_normalizes_to_zero(const p521_fe *r) {
     uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
     uint64_t t5 = r->n[5], t6 = r->n[6], t7 = r->n[7], t8 = r->n[8];
     uint64_t z0, z1, x;
@@ -156,7 +156,7 @@ static int secp256k1_fe_impl_normalizes_to_zero(const secp256k1_fe *r) {
     return (int)(z0 == 0) | ((int)(z1 == P521_FE_M) & (int)(t8 == P521_FE_TOPM));
 }
 
-static int secp256k1_fe_impl_normalizes_to_zero_var(const secp256k1_fe *r) {
+static int p521_fe_impl_normalizes_to_zero_var(const p521_fe *r) {
     uint64_t t0, t1, t2, t3, t4, t5, t6, t7, t8;
     uint64_t z0, z1, x;
 
@@ -189,26 +189,26 @@ static int secp256k1_fe_impl_normalizes_to_zero_var(const secp256k1_fe *r) {
     return (int)(z0 == 0) | (int)(z1 == 0);
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_set_int(secp256k1_fe *r, int a) {
+SECP256K1_INLINE static void p521_fe_impl_set_int(p521_fe *r, int a) {
     r->n[0] = (uint64_t)a;
     r->n[1] = r->n[2] = r->n[3] = r->n[4] = 0;
     r->n[5] = r->n[6] = r->n[7] = r->n[8] = 0;
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_add_int(secp256k1_fe *r, int a) {
+SECP256K1_INLINE static void p521_fe_impl_add_int(p521_fe *r, int a) {
     r->n[0] += (uint64_t)a;
 }
 
-SECP256K1_INLINE static int secp256k1_fe_impl_is_zero(const secp256k1_fe *a) {
+SECP256K1_INLINE static int p521_fe_impl_is_zero(const p521_fe *a) {
     const uint64_t *t = a->n;
     return (t[0] | t[1] | t[2] | t[3] | t[4] | t[5] | t[6] | t[7] | t[8]) == 0;
 }
 
-SECP256K1_INLINE static int secp256k1_fe_impl_is_odd(const secp256k1_fe *a) {
+SECP256K1_INLINE static int p521_fe_impl_is_odd(const p521_fe *a) {
     return (int)(a->n[0] & 1);
 }
 
-static int secp256k1_fe_impl_cmp_var(const secp256k1_fe *a, const secp256k1_fe *b) {
+static int p521_fe_impl_cmp_var(const p521_fe *a, const p521_fe *b) {
     int i;
     for (i = 8; i >= 0; i--) {
         if (a->n[i] > b->n[i]) return 1;
@@ -249,7 +249,7 @@ static void p521_bytes_to_words(uint64_t *w, const unsigned char *a) {
     w[8] = ((uint64_t)a[0] << 8) | (uint64_t)a[1];
 }
 
-static void secp256k1_fe_impl_set_bytes_mod(secp256k1_fe *r, const unsigned char *a) {
+static void p521_fe_impl_set_bytes_mod(p521_fe *r, const unsigned char *a) {
     uint64_t w[9];
     uint64_t hi;
     p521_bytes_to_words(w, a);
@@ -259,7 +259,7 @@ static void secp256k1_fe_impl_set_bytes_mod(secp256k1_fe *r, const unsigned char
     secp256k1_memclear_explicit(w, sizeof(w));
 }
 
-static int secp256k1_fe_impl_set_bytes_limit(secp256k1_fe *r, const unsigned char *a) {
+static int p521_fe_impl_set_bytes_limit(p521_fe *r, const unsigned char *a) {
     uint64_t w[9];
     uint64_t all;
     int overflow;
@@ -271,7 +271,7 @@ static int secp256k1_fe_impl_set_bytes_limit(secp256k1_fe *r, const unsigned cha
     return !overflow;
 }
 
-static void secp256k1_fe_impl_get_bytes(unsigned char *r, const secp256k1_fe *a) {
+static void p521_fe_impl_get_bytes(unsigned char *r, const p521_fe *a) {
     uint64_t w[9];
     int i;
     p521_fe_pack_words(w, a->n);
@@ -283,7 +283,7 @@ static void secp256k1_fe_impl_get_bytes(unsigned char *r, const secp256k1_fe *a)
     secp256k1_memclear_explicit(w, sizeof(w));
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_negate_unchecked(secp256k1_fe *r, const secp256k1_fe *a, int m) {
+SECP256K1_INLINE static void p521_fe_impl_negate_unchecked(p521_fe *r, const p521_fe *a, int m) {
     uint64_t k = (uint64_t)(2 * (m + 1));
     uint64_t c = P521_FE_M * k;
     int i;
@@ -293,7 +293,7 @@ SECP256K1_INLINE static void secp256k1_fe_impl_negate_unchecked(secp256k1_fe *r,
     r->n[8] = P521_FE_TOPM * k - a->n[8];
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_sub_unchecked(secp256k1_fe *r, const secp256k1_fe *a, const secp256k1_fe *b, int m) {
+SECP256K1_INLINE static void p521_fe_impl_sub_unchecked(p521_fe *r, const p521_fe *a, const p521_fe *b, int m) {
     uint64_t k = (uint64_t)(2 * (m + 1));
     uint64_t c = P521_FE_M * k;
     int i;
@@ -303,7 +303,7 @@ SECP256K1_INLINE static void secp256k1_fe_impl_sub_unchecked(secp256k1_fe *r, co
     r->n[8] = a->n[8] + P521_FE_TOPM * k - b->n[8];
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_sub2_unchecked(secp256k1_fe *r, const secp256k1_fe *a, const secp256k1_fe *b, int m) {
+SECP256K1_INLINE static void p521_fe_impl_sub2_unchecked(p521_fe *r, const p521_fe *a, const p521_fe *b, int m) {
     uint64_t k = (uint64_t)(2 * (2 * m + 1));
     uint64_t c = P521_FE_M * k;
     int i;
@@ -313,7 +313,7 @@ SECP256K1_INLINE static void secp256k1_fe_impl_sub2_unchecked(secp256k1_fe *r, c
     r->n[8] = a->n[8] + P521_FE_TOPM * k - (b->n[8] << 1);
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_mul_int_unchecked(secp256k1_fe *r, int a) {
+SECP256K1_INLINE static void p521_fe_impl_mul_int_unchecked(p521_fe *r, int a) {
     uint64_t f = (uint64_t)a;
     int i;
     for (i = 0; i < 9; i++) {
@@ -321,22 +321,22 @@ SECP256K1_INLINE static void secp256k1_fe_impl_mul_int_unchecked(secp256k1_fe *r
     }
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_add(secp256k1_fe *r, const secp256k1_fe *a) {
+SECP256K1_INLINE static void p521_fe_impl_add(p521_fe *r, const p521_fe *a) {
     int i;
     for (i = 0; i < 9; i++) {
         r->n[i] += a->n[i];
     }
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_mul(secp256k1_fe *r, const secp256k1_fe *a, const secp256k1_fe * SECP256K1_RESTRICT b) {
+SECP256K1_INLINE static void p521_fe_impl_mul(p521_fe *r, const p521_fe *a, const p521_fe * SECP256K1_RESTRICT b) {
     p521_fe_mul_inner(r->n, a->n, b->n);
 }
 
-SECP256K1_INLINE static void secp256k1_fe_impl_sqr(secp256k1_fe *r, const secp256k1_fe *a) {
+SECP256K1_INLINE static void p521_fe_impl_sqr(p521_fe *r, const p521_fe *a) {
     p521_fe_sqr_inner(r->n, a->n);
 }
 
-static SECP256K1_INLINE void secp256k1_fe_impl_cmov(secp256k1_fe *r, const secp256k1_fe *a, int flag) {
+static SECP256K1_INLINE void p521_fe_impl_cmov(p521_fe *r, const p521_fe *a, int flag) {
     uint64_t mask0, mask1;
     volatile int vflag = flag;
     int i;
@@ -348,15 +348,15 @@ static SECP256K1_INLINE void secp256k1_fe_impl_cmov(secp256k1_fe *r, const secp2
     }
 }
 
-static SECP256K1_INLINE void secp256k1_fe_impl_to_storage(secp256k1_fe_storage *r, const secp256k1_fe *a) {
+static SECP256K1_INLINE void p521_fe_impl_to_storage(p521_fe_storage *r, const p521_fe *a) {
     p521_fe_pack_words(r->n, a->n);
 }
 
-static SECP256K1_INLINE void secp256k1_fe_impl_from_storage(secp256k1_fe *r, const secp256k1_fe_storage *a) {
+static SECP256K1_INLINE void p521_fe_impl_from_storage(p521_fe *r, const p521_fe_storage *a) {
     p521_fe_unpack_words(r->n, a->n);
 }
 
-static SECP256K1_INLINE void secp256k1_fe_storage_cmov(secp256k1_fe_storage *r, const secp256k1_fe_storage *a, int flag) {
+static SECP256K1_INLINE void p521_fe_storage_cmov(p521_fe_storage *r, const p521_fe_storage *a, int flag) {
     uint64_t mask0, mask1;
     volatile int vflag = flag;
     int i;
@@ -369,7 +369,7 @@ static SECP256K1_INLINE void secp256k1_fe_storage_cmov(secp256k1_fe_storage *r, 
     }
 }
 
-static void secp256k1_fe_to_signed62(secp256k1_modinv64_signed62 *r, const secp256k1_fe *a) {
+static void p521_fe_to_signed62(p521_modinv64_signed62 *r, const p521_fe *a) {
     const uint64_t M62 = UINT64_MAX >> 2;
     const uint64_t *d = a->n;
     r->v[0] = (int64_t)(( d[0]        | (d[1] << 58)) & M62);
@@ -383,7 +383,7 @@ static void secp256k1_fe_to_signed62(secp256k1_modinv64_signed62 *r, const secp2
     r->v[8] = (int64_t)(  d[8] >> 32);
 }
 
-static void secp256k1_fe_from_signed62(secp256k1_fe *r, const secp256k1_modinv64_signed62 *a) {
+static void p521_fe_from_signed62(p521_fe *r, const p521_modinv64_signed62 *a) {
     uint64_t v0 = (uint64_t)a->v[0], v1 = (uint64_t)a->v[1], v2 = (uint64_t)a->v[2];
     uint64_t v3 = (uint64_t)a->v[3], v4 = (uint64_t)a->v[4], v5 = (uint64_t)a->v[5];
     uint64_t v6 = (uint64_t)a->v[6], v7 = (uint64_t)a->v[7], v8 = (uint64_t)a->v[8];
@@ -398,49 +398,49 @@ static void secp256k1_fe_from_signed62(secp256k1_fe *r, const secp256k1_modinv64
     r->n[8] =  (v7 >> 30) | (v8 << 32);
 }
 
-static const secp256k1_modinv64_modinfo p521_const_modinfo_fe = {
+static const p521_modinv64_modinfo p521_const_modinfo_fe = {
     {P521_MODINV64_P},
     P521_MODINV64_P_INV62
 };
 
-static void secp256k1_fe_impl_inv(secp256k1_fe *r, const secp256k1_fe *x) {
-    secp256k1_fe tmp = *x;
-    secp256k1_modinv64_signed62 s;
-    secp256k1_fe_normalize(&tmp);
-    secp256k1_fe_to_signed62(&s, &tmp);
-    secp256k1_modinv64(&s, &p521_const_modinfo_fe);
-    secp256k1_fe_from_signed62(r, &s);
+static void p521_fe_impl_inv(p521_fe *r, const p521_fe *x) {
+    p521_fe tmp = *x;
+    p521_modinv64_signed62 s;
+    p521_fe_normalize(&tmp);
+    p521_fe_to_signed62(&s, &tmp);
+    p521_modinv64(&s, &p521_const_modinfo_fe);
+    p521_fe_from_signed62(r, &s);
     secp256k1_memclear_explicit(&s, sizeof(s));
     secp256k1_memclear_explicit(&tmp, sizeof(tmp));
 }
 
-static void secp256k1_fe_impl_inv_var(secp256k1_fe *r, const secp256k1_fe *x) {
-    secp256k1_fe tmp = *x;
-    secp256k1_modinv64_signed62 s;
-    secp256k1_fe_normalize_var(&tmp);
-    secp256k1_fe_to_signed62(&s, &tmp);
-    secp256k1_modinv64_var(&s, &p521_const_modinfo_fe);
-    secp256k1_fe_from_signed62(r, &s);
+static void p521_fe_impl_inv_var(p521_fe *r, const p521_fe *x) {
+    p521_fe tmp = *x;
+    p521_modinv64_signed62 s;
+    p521_fe_normalize_var(&tmp);
+    p521_fe_to_signed62(&s, &tmp);
+    p521_modinv64_var(&s, &p521_const_modinfo_fe);
+    p521_fe_from_signed62(r, &s);
 }
 
-static int secp256k1_fe_impl_is_square_var(const secp256k1_fe *x) {
-    secp256k1_fe tmp = *x;
-    secp256k1_modinv64_signed62 s;
+static int p521_fe_impl_is_square_var(const p521_fe *x) {
+    p521_fe tmp = *x;
+    p521_modinv64_signed62 s;
     int ret;
-    secp256k1_fe_normalize_var(&tmp);
-    if (secp256k1_fe_is_zero(&tmp)) {
+    p521_fe_normalize_var(&tmp);
+    if (p521_fe_is_zero(&tmp)) {
         return 1;
     }
-    secp256k1_fe_to_signed62(&s, &tmp);
-    ret = secp256k1_jacobi64_maybe_var(&s, &p521_const_modinfo_fe);
+    p521_fe_to_signed62(&s, &tmp);
+    ret = p521_jacobi64_maybe_var(&s, &p521_const_modinfo_fe);
     if (ret == 0) {
-        secp256k1_fe dummy;
-        return secp256k1_fe_sqrt(&dummy, &tmp);
+        p521_fe dummy;
+        return p521_fe_sqrt(&dummy, &tmp);
     }
     return ret == 1;
 }
 
-static void secp256k1_fe_impl_half(secp256k1_fe *r) {
+static void p521_fe_impl_half(p521_fe *r) {
     uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
     uint64_t t5 = r->n[5], t6 = r->n[6], t7 = r->n[7], t8 = r->n[8];
     uint64_t mask = -(t0 & 1);
@@ -460,4 +460,4 @@ static void secp256k1_fe_impl_half(secp256k1_fe *r) {
     r->n[8] =  t8 >> 1;
 }
 
-#endif /* SECP256K1_FIELD_REPR_IMPL_H */
+#endif /* P521_FIELD_REPR_IMPL_H */

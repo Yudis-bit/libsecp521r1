@@ -4,11 +4,11 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_ECMULT_GEN_COMPUTE_TABLE_H
-#define SECP256K1_ECMULT_GEN_COMPUTE_TABLE_H
+#ifndef P521_ECMULT_GEN_COMPUTE_TABLE_H
+#define P521_ECMULT_GEN_COMPUTE_TABLE_H
 
 #include "group.h"
 
-static void secp256k1_ecmult_gen_compute_table(secp256k1_ge_storage *table, const secp256k1_ge *gen, int blocks, int teeth, int spacing);
+static void p521_ecmult_gen_compute_table(p521_ge_storage *table, const p521_ge *gen, int blocks, int teeth, int spacing);
 
-#endif /* SECP256K1_ECMULT_GEN_COMPUTE_TABLE_H */
+#endif /* P521_ECMULT_GEN_COMPUTE_TABLE_H */

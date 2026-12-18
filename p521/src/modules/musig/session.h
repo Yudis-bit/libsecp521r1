@@ -11,10 +11,10 @@
 #include "../../scalar.h"
 
 typedef struct {
-    secp256k1_ge fin_nonce;
-    secp256k1_scalar noncecoef; /* b */
-    secp256k1_scalar challenge; /* e */
-    secp256k1_scalar tweak_term; /* e * tweak_acc (mod n) */
+    p521_ge fin_nonce;
+    p521_scalar noncecoef; /* b */
+    p521_scalar challenge; /* e */
+    p521_scalar tweak_term; /* e * tweak_acc (mod n) */
 } p521_musig_session_internal;
 
 #endif /* SECP521R1_MODULE_MUSIG_SESSION_H */

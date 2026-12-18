@@ -28,65 +28,65 @@
     0x155555555555555ULL, 0x155555555555555ULL, 0x155555555555555ULL \
 }
 #endif
-static const secp256k1_fe p521_ellsq_const_inv3 = P521_FE_CONST(P521_ELLSQ_INV3_LIMBS);
+static const p521_fe p521_ellsq_const_inv3 = P521_FE_CONST(P521_ELLSQ_INV3_LIMBS);
 
 /* Evaluate g(x) = x^3 - 3*x + b (mod p). */
-static void p521_ellsq_eval_g(secp256k1_fe *gx, const secp256k1_fe *x) {
-    secp256k1_fe x2, x3, t;
-    secp256k1_fe_sqr(&x2, x);
-    secp256k1_fe_mul(&x3, &x2, x);
+static void p521_ellsq_eval_g(p521_fe *gx, const p521_fe *x) {
+    p521_fe x2, x3, t;
+    p521_fe_sqr(&x2, x);
+    p521_fe_mul(&x3, &x2, x);
     t = *x;
-    secp256k1_fe_mul_int(&t, 3);
-    secp256k1_fe_negate(&t, &t, 3);
+    p521_fe_mul_int(&t, 3);
+    p521_fe_negate(&t, &t, 3);
     *gx = x3;
-    secp256k1_fe_add(gx, &t);
-    secp256k1_fe_add(gx, &p521_const_b);
-    secp256k1_fe_normalize_weak(gx);
+    p521_fe_add(gx, &t);
+    p521_fe_add(gx, &p521_const_b);
+    p521_fe_normalize_weak(gx);
 }
 
 /* RFC 9380 Section 6.6.2 Simplified SWU map for NIST P-521 (a = -3, Z = -4).
  * Variable time (public input u). Always outputs a valid non-infinity point on P-521. */
-static void p521_ellsq_sswu_var(secp256k1_ge *out, const secp256k1_fe *u_in) {
-    secp256k1_fe u = *u_in;
-    secp256k1_fe tv1, tv2, x1, x2, gx1, gx2, x, y;
+static void p521_ellsq_sswu_var(p521_ge *out, const p521_fe *u_in) {
+    p521_fe u = *u_in;
+    p521_fe tv1, tv2, x1, x2, gx1, gx2, x, y;
     int is_sq, ok;
 
-    secp256k1_fe_normalize_var(&u);
+    p521_fe_normalize_var(&u);
 
     /* tv1 = Z * u^2 = -4 * u^2 */
-    secp256k1_fe_sqr(&tv1, &u);
-    secp256k1_fe_mul_int(&tv1, 4);
-    secp256k1_fe_negate(&tv1, &tv1, 4);
-    secp256k1_fe_normalize_weak(&tv1);
+    p521_fe_sqr(&tv1, &u);
+    p521_fe_mul_int(&tv1, 4);
+    p521_fe_negate(&tv1, &tv1, 4);
+    p521_fe_normalize_weak(&tv1);
 
     /* tv2 = tv1^2 + tv1 */
-    secp256k1_fe_sqr(&tv2, &tv1);
-    secp256k1_fe_add(&tv2, &tv1);
+    p521_fe_sqr(&tv2, &tv1);
+    p521_fe_add(&tv2, &tv1);
 
-    if (EXPECT(secp256k1_fe_normalizes_to_zero_var(&tv2), 0)) {
+    if (EXPECT(p521_fe_normalizes_to_zero_var(&tv2), 0)) {
         /* x1 = b / (Z * a) = b / 12 = (b / 3) / 4 */
-        secp256k1_fe_mul(&x1, &p521_const_b, &p521_ellsq_const_inv3);
-        secp256k1_fe_half(&x1);
-        secp256k1_fe_half(&x1);
+        p521_fe_mul(&x1, &p521_const_b, &p521_ellsq_const_inv3);
+        p521_fe_half(&x1);
+        p521_fe_half(&x1);
     } else {
         /* x1 = (-b / a) * (1 + 1 / tv2) = (b / 3) * (1 + 1 / tv2) */
-        secp256k1_fe inv_tv2;
-        secp256k1_fe_inv_var(&inv_tv2, &tv2);
-        secp256k1_fe_add_int(&inv_tv2, 1);
-        secp256k1_fe_mul(&x1, &p521_const_b, &p521_ellsq_const_inv3);
-        secp256k1_fe_mul(&x1, &x1, &inv_tv2);
+        p521_fe inv_tv2;
+        p521_fe_inv_var(&inv_tv2, &tv2);
+        p521_fe_add_int(&inv_tv2, 1);
+        p521_fe_mul(&x1, &p521_const_b, &p521_ellsq_const_inv3);
+        p521_fe_mul(&x1, &x1, &inv_tv2);
     }
-    secp256k1_fe_normalize_weak(&x1);
+    p521_fe_normalize_weak(&x1);
 
     p521_ellsq_eval_g(&gx1, &x1);
-    is_sq = secp256k1_fe_sqrt(&y, &gx1);
+    is_sq = p521_fe_sqrt(&y, &gx1);
     if (is_sq) {
         x = x1;
     } else {
-        secp256k1_fe_mul(&x2, &tv1, &x1);
-        secp256k1_fe_normalize_weak(&x2);
+        p521_fe_mul(&x2, &tv1, &x1);
+        p521_fe_normalize_weak(&x2);
         p521_ellsq_eval_g(&gx2, &x2);
-        ok = secp256k1_fe_sqrt(&y, &gx2);
+        ok = p521_fe_sqrt(&y, &gx2);
 #ifdef VERIFY
         VERIFY_CHECK(ok);
 #else
@@ -94,13 +94,13 @@ static void p521_ellsq_sswu_var(secp256k1_ge *out, const secp256k1_fe *u_in) {
 #endif
         x = x2;
     }
-    secp256k1_fe_normalize_var(&y);
-    if (secp256k1_fe_is_odd(&y) != secp256k1_fe_is_odd(&u)) {
-        secp256k1_fe_negate(&y, &y, 1);
-        secp256k1_fe_normalize_var(&y);
+    p521_fe_normalize_var(&y);
+    if (p521_fe_is_odd(&y) != p521_fe_is_odd(&u)) {
+        p521_fe_negate(&y, &y, 1);
+        p521_fe_normalize_var(&y);
     }
-    secp256k1_fe_normalize_var(&x);
-    secp256k1_ge_set_xy(out, &x, &y);
+    p521_fe_normalize_var(&x);
+    p521_ge_set_xy(out, &x, &y);
 }
 
 /* Try to invert SSWU(v) == q for branch in [0, 3]:
@@ -108,88 +108,88 @@ static void p521_ellsq_sswu_var(secp256k1_ge *out, const secp256k1_fe *u_in) {
  *   branch 2, 3: x2 branch, t^2 + ((a*x + b)/b)*t + (a*x + b)/b = 0
  * where t = Z * v^2 = -4 * v^2.
  * Returns 1 and writes canonical *v if branch yields a valid preimage, 0 otherwise. */
-static int p521_ellsq_sswu_inv_branch_var(secp256k1_fe *v_out, const secp256k1_ge *q, int branch) {
-    secp256k1_fe denom, disc, s, t, v2, v;
-    secp256k1_ge check;
+static int p521_ellsq_sswu_inv_branch_var(p521_fe *v_out, const p521_ge *q, int branch) {
+    p521_fe denom, disc, s, t, v2, v;
+    p521_ge check;
 
     VERIFY_CHECK(branch >= 0 && branch < 4);
-    VERIFY_CHECK(!secp256k1_ge_is_infinity(q));
+    VERIFY_CHECK(!p521_ge_is_infinity(q));
 
     /* denom = a * x + b = b - 3 * x */
     denom = q->x;
-    secp256k1_fe_mul_int(&denom, 3);
-    secp256k1_fe_negate(&denom, &denom, 3);
-    secp256k1_fe_add(&denom, &p521_const_b);
-    if (EXPECT(secp256k1_fe_normalizes_to_zero_var(&denom), 0)) {
+    p521_fe_mul_int(&denom, 3);
+    p521_fe_negate(&denom, &denom, 3);
+    p521_fe_add(&denom, &p521_const_b);
+    if (EXPECT(p521_fe_normalizes_to_zero_var(&denom), 0)) {
         return 0;
     }
 
     if (branch < 2) {
         /* c = b / denom; disc = 1 - 4*c; t = (-1 +/- sqrt(disc)) / 2 */
-        secp256k1_fe c, neg_four_c;
-        secp256k1_fe_inv_var(&c, &denom);
-        secp256k1_fe_mul(&c, &c, &p521_const_b);
+        p521_fe c, neg_four_c;
+        p521_fe_inv_var(&c, &denom);
+        p521_fe_mul(&c, &c, &p521_const_b);
         neg_four_c = c;
-        secp256k1_fe_mul_int(&neg_four_c, 4);
-        secp256k1_fe_negate(&neg_four_c, &neg_four_c, 4);
+        p521_fe_mul_int(&neg_four_c, 4);
+        p521_fe_negate(&neg_four_c, &neg_four_c, 4);
         disc = neg_four_c;
-        secp256k1_fe_add_int(&disc, 1);
-        if (!secp256k1_fe_sqrt(&s, &disc)) {
+        p521_fe_add_int(&disc, 1);
+        if (!p521_fe_sqrt(&s, &disc)) {
             return 0;
         }
         if (branch == 1) {
-            secp256k1_fe_negate(&s, &s, 1);
+            p521_fe_negate(&s, &s, 1);
         }
-        secp256k1_fe_negate(&t, &secp256k1_fe_one, 1);
-        secp256k1_fe_add(&t, &s);
-        secp256k1_fe_half(&t);
+        p521_fe_negate(&t, &p521_fe_one, 1);
+        p521_fe_add(&t, &s);
+        p521_fe_half(&t);
     } else {
         /* k = denom / b; disc = k^2 - 4*k; t = (-k +/- sqrt(disc)) / 2 */
-        secp256k1_fe inv_b, k, k2, four_k;
-        secp256k1_fe_inv_var(&inv_b, &p521_const_b);
-        secp256k1_fe_mul(&k, &denom, &inv_b);
-        secp256k1_fe_sqr(&k2, &k);
+        p521_fe inv_b, k, k2, four_k;
+        p521_fe_inv_var(&inv_b, &p521_const_b);
+        p521_fe_mul(&k, &denom, &inv_b);
+        p521_fe_sqr(&k2, &k);
         four_k = k;
-        secp256k1_fe_mul_int(&four_k, 4);
-        secp256k1_fe_negate(&four_k, &four_k, 4);
+        p521_fe_mul_int(&four_k, 4);
+        p521_fe_negate(&four_k, &four_k, 4);
         disc = k2;
-        secp256k1_fe_add(&disc, &four_k);
-        if (!secp256k1_fe_sqrt(&s, &disc)) {
+        p521_fe_add(&disc, &four_k);
+        if (!p521_fe_sqrt(&s, &disc)) {
             return 0;
         }
         if (branch == 3) {
-            secp256k1_fe_negate(&s, &s, 1);
+            p521_fe_negate(&s, &s, 1);
         }
-        secp256k1_fe_negate(&t, &k, 1);
-        secp256k1_fe_add(&t, &s);
-        secp256k1_fe_half(&t);
+        p521_fe_negate(&t, &k, 1);
+        p521_fe_add(&t, &s);
+        p521_fe_half(&t);
     }
 
     /* v^2 = t / Z = -t / 4 */
-    secp256k1_fe_normalize_weak(&t);
-    secp256k1_fe_negate(&v2, &t, 1);
-    secp256k1_fe_half(&v2);
-    secp256k1_fe_half(&v2);
-    if (EXPECT(secp256k1_fe_normalizes_to_zero_var(&v2), 0)) {
+    p521_fe_normalize_weak(&t);
+    p521_fe_negate(&v2, &t, 1);
+    p521_fe_half(&v2);
+    p521_fe_half(&v2);
+    if (EXPECT(p521_fe_normalizes_to_zero_var(&v2), 0)) {
         return 0;
     }
-    if (!secp256k1_fe_sqrt(&v, &v2)) {
+    if (!p521_fe_sqrt(&v, &v2)) {
         return 0;
     }
-    secp256k1_fe_normalize_var(&v);
+    p521_fe_normalize_var(&v);
     {
-        secp256k1_fe qy = q->y;
-        secp256k1_fe_normalize_var(&qy);
-        if (secp256k1_fe_is_odd(&v) != secp256k1_fe_is_odd(&qy)) {
-            secp256k1_fe_negate(&v, &v, 1);
-            secp256k1_fe_normalize_var(&v);
+        p521_fe qy = q->y;
+        p521_fe_normalize_var(&qy);
+        if (p521_fe_is_odd(&v) != p521_fe_is_odd(&qy)) {
+            p521_fe_negate(&v, &v, 1);
+            p521_fe_normalize_var(&v);
         }
     }
 
     /* Verify forward map matches q exactly (handles x2 when g(x1) is square,
      * tv2 == 0 edge cases, and eliminates any false root). */
     p521_ellsq_sswu_var(&check, &v);
-    if (!secp256k1_ge_eq_var(&check, q)) {
+    if (!p521_ge_eq_var(&check, q)) {
         return 0;
     }
     *v_out = v;
@@ -228,33 +228,33 @@ static void p521_ellsq_add_kp_bytes(unsigned char *v_bytes66, unsigned int k) {
 }
 
 /* Decode 132-byte ElligatorSquared encoding to a non-infinity curve point. */
-static void p521_ellsq_decode_ge_var(secp256k1_ge *out, const unsigned char *ell132) {
-    secp256k1_fe u, v;
-    secp256k1_ge pu, pv;
-    secp256k1_gej sum;
+static void p521_ellsq_decode_ge_var(p521_ge *out, const unsigned char *ell132) {
+    p521_fe u, v;
+    p521_ge pu, pv;
+    p521_gej sum;
 
-    secp256k1_fe_set_bytes_mod(&u, ell132);
-    secp256k1_fe_set_bytes_mod(&v, ell132 + 66);
+    p521_fe_set_bytes_mod(&u, ell132);
+    p521_fe_set_bytes_mod(&v, ell132 + 66);
     p521_ellsq_sswu_var(&pu, &u);
     p521_ellsq_sswu_var(&pv, &v);
-    secp256k1_gej_set_ge(&sum, &pu);
-    secp256k1_gej_add_ge_var(&sum, &sum, &pv, NULL);
-    if (EXPECT(secp256k1_gej_is_infinity(&sum), 0)) {
+    p521_gej_set_ge(&sum, &pu);
+    p521_gej_add_ge_var(&sum, &sum, &pv, NULL);
+    if (EXPECT(p521_gej_is_infinity(&sum), 0)) {
         /* Deterministic total-map fallback (probability ~ 2^-521). */
-        *out = secp256k1_ge_const_g;
+        *out = p521_ge_const_g;
     } else {
-        secp256k1_ge_set_gej_var(out, &sum);
+        p521_ge_set_gej_var(out, &sum);
     }
 }
 
 /* Encode point P via Tibouchi rejection-sampled ElligatorSquared using
  * finalized SHAKE256 stream `st`. */
-static void p521_ellsq_encode_ge_var(unsigned char *ell132, const secp256k1_ge *p, p521_shake256 *st) {
+static void p521_ellsq_encode_ge_var(unsigned char *ell132, const p521_ge *p, p521_shake256 *st) {
     unsigned char ctrl[2];
     unsigned char u_bytes[66];
-    secp256k1_fe u, v;
-    secp256k1_ge pu, neg_pu, q;
-    secp256k1_gej qj;
+    p521_fe u, v;
+    p521_ge pu, neg_pu, q;
+    p521_gej qj;
 
     while (1) {
         int branch;
@@ -265,31 +265,31 @@ static void p521_ellsq_encode_ge_var(unsigned char *ell132, const secp256k1_ge *
         branch = (int)(ctrl[0] & 3U);
         lift_k = (unsigned int)(ctrl[1] & 0x7fU);
 
-        secp256k1_fe_set_bytes_mod(&u, u_bytes);
+        p521_fe_set_bytes_mod(&u, u_bytes);
         p521_ellsq_sswu_var(&pu, &u);
-        secp256k1_ge_neg(&neg_pu, &pu);
-        secp256k1_gej_set_ge(&qj, p);
-        secp256k1_gej_add_ge_var(&qj, &qj, &neg_pu, NULL);
-        if (EXPECT(secp256k1_gej_is_infinity(&qj), 0)) {
+        p521_ge_neg(&neg_pu, &pu);
+        p521_gej_set_ge(&qj, p);
+        p521_gej_add_ge_var(&qj, &qj, &neg_pu, NULL);
+        if (EXPECT(p521_gej_is_infinity(&qj), 0)) {
             continue;
         }
-        secp256k1_ge_set_gej_var(&q, &qj);
+        p521_ge_set_gej_var(&q, &qj);
         if (p521_ellsq_sswu_inv_branch_var(&v, &q, branch)) {
             memcpy(ell132, u_bytes, 66);
-            secp256k1_fe_normalize_var(&v);
-            secp256k1_fe_get_bytes(ell132 + 66, &v);
+            p521_fe_normalize_var(&v);
+            p521_fe_get_bytes(ell132 + 66, &v);
             p521_ellsq_add_kp_bytes(ell132 + 66, lift_k);
             break;
         }
     }
     secp256k1_memclear_explicit(ctrl, sizeof(ctrl));
     secp256k1_memclear_explicit(u_bytes, sizeof(u_bytes));
-    secp256k1_fe_clear(&u);
-    secp256k1_fe_clear(&v);
+    p521_fe_clear(&u);
+    p521_fe_clear(&v);
 }
 
 int secp521r1_ellsq_encode(const secp521r1_context *ctx, unsigned char *ell132, const secp521r1_pubkey *pubkey, const unsigned char *rnd32) {
-    secp256k1_ge p;
+    p521_ge p;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(ell132 != NULL);
@@ -316,22 +316,22 @@ int secp521r1_ellsq_encode(const secp521r1_context *ctx, unsigned char *ell132, 
 }
 
 int secp521r1_ellsq_create(const secp521r1_context *ctx, unsigned char *ell132, const unsigned char *seckey66, const unsigned char *auxrnd32) {
-    secp256k1_ge p;
-    secp256k1_scalar seckey_scalar;
+    p521_ge p;
+    p521_scalar seckey_scalar;
     p521_shake256 st;
     int ret;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(ell132 != NULL);
     memset(ell132, 0, 132);
-    ARG_CHECK(secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
+    ARG_CHECK(p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(seckey66 != NULL);
 
     /* Compute public key in constant time, then declassify P (not CT in pubkey). */
     ret = secp521r1_ec_pubkey_create_helper(&ctx->ecmult_gen_ctx, &seckey_scalar, &p, seckey66);
     secp521r1_declassify(ctx, &p, sizeof(p));
-    secp256k1_fe_normalize_var(&p.x);
-    secp256k1_fe_normalize_var(&p.y);
+    p521_fe_normalize_var(&p.x);
+    p521_fe_normalize_var(&p.y);
 
     /* Absorb seckey66 and optional auxrnd32 in constant time and finalize Keccak-f[1600],
      * then declassify the finalized sponge state (PRF output, safe to use in VT loop). */
@@ -346,15 +346,15 @@ int secp521r1_ellsq_create(const secp521r1_context *ctx, unsigned char *ell132, 
     p521_ellsq_encode_ge_var(ell132, &p, &st);
 
     secp256k1_memczero(ell132, 132, !ret);
-    secp256k1_scalar_clear(&seckey_scalar);
-    secp256k1_ge_clear(&p);
+    p521_scalar_clear(&seckey_scalar);
+    p521_ge_clear(&p);
     p521_shake256_clear(&st);
 
     return ret;
 }
 
 int secp521r1_ellsq_decode(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const unsigned char *ell132) {
-    secp256k1_ge p;
+    p521_ge p;
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
@@ -410,9 +410,9 @@ int secp521r1_ellsq_xdh(
 ) {
     int ret = 0;
     int valid;
-    secp256k1_scalar s;
-    secp256k1_ge remote, shared;
-    secp256k1_gej shared_j;
+    p521_scalar s;
+    p521_ge remote, shared;
+    p521_gej shared_j;
     unsigned char sx[66];
     const unsigned char *theirs;
 
@@ -429,21 +429,21 @@ int secp521r1_ellsq_xdh(
     p521_ellsq_decode_ge_var(&remote, theirs);
 
     /* Load private key in constant time (using one if invalid). */
-    valid = secp256k1_scalar_set_b66_seckey(&s, seckey66);
-    secp256k1_scalar_cmov(&s, &secp256k1_scalar_one, !valid);
+    valid = p521_scalar_set_b66_seckey(&s, seckey66);
+    p521_scalar_cmov(&s, &p521_scalar_one, !valid);
 
     /* Compute shared point in constant time and extract canonical X coordinate. */
-    secp256k1_ecmult_const(&shared_j, &remote, &s);
-    secp256k1_ge_set_gej(&shared, &shared_j);
-    secp256k1_fe_normalize(&shared.x);
-    secp256k1_fe_get_bytes(sx, &shared.x);
+    p521_ecmult_const(&shared_j, &remote, &s);
+    p521_ge_set_gej(&shared, &shared_j);
+    p521_fe_normalize(&shared.x);
+    p521_fe_get_bytes(sx, &shared.x);
 
     ret = hashfp(output, sx, ell_a132, ell_b132, data);
 
     secp256k1_memclear_explicit(sx, sizeof(sx));
-    secp256k1_ge_clear(&shared);
-    secp256k1_gej_clear(&shared_j);
-    secp256k1_scalar_clear(&s);
+    p521_ge_clear(&shared);
+    p521_gej_clear(&shared_j);
+    p521_scalar_clear(&s);
 
     return (int)(!!ret) & valid;
 }

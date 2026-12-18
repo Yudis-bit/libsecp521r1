@@ -46,9 +46,9 @@ const secp521r1_ecdh_hash_function secp521r1_ecdh_hash_function_default = p521_e
 int secp521r1_ecdh(const secp521r1_context *ctx, unsigned char *output, const secp521r1_pubkey *point, const unsigned char *scalar, secp521r1_ecdh_hash_function hashfp, void *data) {
     int ret = 0;
     int overflow = 0;
-    secp256k1_gej res;
-    secp256k1_ge pt;
-    secp256k1_scalar s;
+    p521_gej res;
+    p521_ge pt;
+    p521_scalar s;
     unsigned char x[66];
     unsigned char y[66];
 
@@ -64,26 +64,26 @@ int secp521r1_ecdh(const secp521r1_context *ctx, unsigned char *output, const se
     if (!secp521r1_pubkey_load(ctx, &pt, point)) {
         return 0;
     }
-    secp256k1_scalar_set_b66(&s, scalar, &overflow);
-    overflow |= secp256k1_scalar_is_zero(&s);
-    secp256k1_scalar_cmov(&s, &secp256k1_scalar_one, overflow);
+    p521_scalar_set_b66(&s, scalar, &overflow);
+    overflow |= p521_scalar_is_zero(&s);
+    p521_scalar_cmov(&s, &p521_scalar_one, overflow);
 
-    secp256k1_ecmult_const(&res, &pt, &s);
-    secp256k1_ge_set_gej(&pt, &res);
+    p521_ecmult_const(&res, &pt, &s);
+    p521_ge_set_gej(&pt, &res);
 
-    secp256k1_fe_normalize(&pt.x);
-    secp256k1_fe_normalize(&pt.y);
-    secp256k1_fe_get_bytes(x, &pt.x);
-    secp256k1_fe_get_bytes(y, &pt.y);
+    p521_fe_normalize(&pt.x);
+    p521_fe_normalize(&pt.y);
+    p521_fe_get_bytes(x, &pt.x);
+    p521_fe_get_bytes(y, &pt.y);
 
     ret = hashfp(output, x, y, data);
     ret &= !overflow;
 
     secp256k1_memclear_explicit(x, sizeof(x));
     secp256k1_memclear_explicit(y, sizeof(y));
-    secp256k1_gej_clear(&res);
-    secp256k1_ge_clear(&pt);
-    secp256k1_scalar_clear(&s);
+    p521_gej_clear(&res);
+    p521_ge_clear(&pt);
+    p521_scalar_clear(&s);
     return ret;
 }
 

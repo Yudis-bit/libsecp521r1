@@ -18,7 +18,7 @@ with top 7 bits masked (`h[0] &= 0x01`) and strict rejection if `0` or `>= n`
 
 - Full `(x, y)` keys eliminate taproot even-`y` negation ambiguity: every transaction
   output produces a single label candidate (`tx_output - unlabeled_output`), batched
-  8 at a time with Montgomery's trick (`secp256k1_ge_set_all_gej_var`).
+  8 at a time with Montgomery's trick (`p521_ge_set_all_gej_var`).
 - Because `(0, ±sqrt(b))` IS a valid point on NIST P-521 (whereas `y == 0` is never
   on curve), `prevouts_summary` and `label` validation check both coordinate range
   `< p`, `!fe_is_zero(&y)`, and `ge_is_valid_var` on untrusted bytes.
@@ -28,7 +28,7 @@ with top 7 bits masked (`h[0] &= 0x01`) and strict rejection if `0` or `>= n`
   label buffers) via `secp256k1_memclear_explicit`.
 - **Constant-time scope (upstream parity):** Computing the ECDH shared secret
   (`p521_sp_create_shared_secret`) runs in constant time in `scan_key66` / sender
-  secret keys via `secp256k1_ecmult_const` and constant-time `ge_set_gej`. Matching
+  secret keys via `p521_ecmult_const` and constant-time `ge_set_gej`. Matching
   upstream `libsecp256k1`'s Silent Payments module, the per-output tweak scalar `t_k`
   is explicitly declassified before `eckey_pubkey_tweak_add` (variable-time `ecmult`)
   because matching outputs are already branched on by the scanner; deployments that

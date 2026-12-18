@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-#ifndef SECP256K1_ECDSA_H
-#define SECP256K1_ECDSA_H
+#ifndef P521_ECDSA_H
+#define P521_ECDSA_H
 
 #include <stddef.h>
 
@@ -16,9 +16,9 @@
 
 #define P521_ECDSA_MAX_DER_LEN 139
 
-static int secp256k1_ecdsa_sig_parse(secp256k1_scalar *r, secp256k1_scalar *s, const unsigned char *sig, size_t size);
-static int secp256k1_ecdsa_sig_serialize(unsigned char *sig, size_t *size, const secp256k1_scalar *r, const secp256k1_scalar *s);
-static int secp256k1_ecdsa_sig_verify(const secp256k1_scalar *r, const secp256k1_scalar *s, const secp256k1_ge *pubkey, const secp256k1_scalar *message);
-static int secp256k1_ecdsa_sig_sign(const secp256k1_ecmult_gen_context *ctx, secp256k1_scalar *r, secp256k1_scalar *s, const secp256k1_scalar *seckey, const secp256k1_scalar *message, const secp256k1_scalar *nonce, int *recid);
+static int p521_ecdsa_sig_parse(p521_scalar *r, p521_scalar *s, const unsigned char *sig, size_t size);
+static int p521_ecdsa_sig_serialize(unsigned char *sig, size_t *size, const p521_scalar *r, const p521_scalar *s);
+static int p521_ecdsa_sig_verify(const p521_scalar *r, const p521_scalar *s, const p521_ge *pubkey, const p521_scalar *message);
+static int p521_ecdsa_sig_sign(const p521_ecmult_gen_context *ctx, p521_scalar *r, p521_scalar *s, const p521_scalar *seckey, const p521_scalar *message, const p521_scalar *nonce, int *recid);
 
-#endif /* SECP256K1_ECDSA_H */
+#endif /* P521_ECDSA_H */

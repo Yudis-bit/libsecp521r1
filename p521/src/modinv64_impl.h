@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  **********************************************************************/
 
-#ifndef SECP256K1_MODINV64_IMPL_H
-#define SECP256K1_MODINV64_IMPL_H
+#ifndef P521_MODINV64_IMPL_H
+#define P521_MODINV64_IMPL_H
 
 #include "int128.h"
 #include "modinv64.h"
@@ -24,21 +24,21 @@
  */
 typedef struct {
     int64_t u, v, q, r;
-} secp256k1_modinv64_trans2x2;
+} p521_modinv64_trans2x2;
 
 #ifdef VERIFY
 /* Helper function to compute the absolute value of an int64_t.
  * (we don't use abs/labs/llabs as it depends on the int sizes). */
-static int64_t secp256k1_modinv64_abs(int64_t v) {
+static int64_t p521_modinv64_abs(int64_t v) {
     VERIFY_CHECK(v > INT64_MIN);
     if (v < 0) return -v;
     return v;
 }
 
-static const secp256k1_modinv64_signed62 SECP256K1_SIGNED62_ONE = {{1}};
+static const p521_modinv64_signed62 P521_SIGNED62_ONE = {{1}};
 
 /* Compute a*factor and put it in r. All but the top limb in r will be in range [0,2^62). */
-static void secp256k1_modinv64_mul_62(secp256k1_modinv64_signed62 *r, const secp256k1_modinv64_signed62 *a, int alen, int64_t factor) {
+static void p521_modinv64_mul_62(p521_modinv64_signed62 *r, const p521_modinv64_signed62 *a, int alen, int64_t factor) {
     const uint64_t M62 = UINT64_MAX >> 2;
     secp256k1_int128 c, d;
     int i;
@@ -54,11 +54,11 @@ static void secp256k1_modinv64_mul_62(secp256k1_modinv64_signed62 *r, const secp
 }
 
 /* Return -1 for a<b*factor, 0 for a==b*factor, 1 for a>b*factor. A has alen limbs; b has P521_MODINV64_LIMBS. */
-static int secp256k1_modinv64_mul_cmp_62(const secp256k1_modinv64_signed62 *a, int alen, const secp256k1_modinv64_signed62 *b, int64_t factor) {
+static int p521_modinv64_mul_cmp_62(const p521_modinv64_signed62 *a, int alen, const p521_modinv64_signed62 *b, int64_t factor) {
     int i;
-    secp256k1_modinv64_signed62 am, bm;
-    secp256k1_modinv64_mul_62(&am, a, alen, 1); /* Normalize all but the top limb of a. */
-    secp256k1_modinv64_mul_62(&bm, b, P521_MODINV64_LIMBS, factor);
+    p521_modinv64_signed62 am, bm;
+    p521_modinv64_mul_62(&am, a, alen, 1); /* Normalize all but the top limb of a. */
+    p521_modinv64_mul_62(&bm, b, P521_MODINV64_LIMBS, factor);
     for (i = 0; i < P521_MODINV64_LIMBS - 1; ++i) {
         /* Verify that all but the top limb of a and b are normalized. */
         VERIFY_CHECK(am.v[i] >> 62 == 0);
@@ -72,7 +72,7 @@ static int secp256k1_modinv64_mul_cmp_62(const secp256k1_modinv64_signed62 *a, i
 }
 
 /* Check if the determinant of t is equal to 1 << n. If abs, check if |det t| == 1 << n. */
-static int secp256k1_modinv64_det_check_pow2(const secp256k1_modinv64_trans2x2 *t, unsigned int n, int abs) {
+static int p521_modinv64_det_check_pow2(const p521_modinv64_trans2x2 *t, unsigned int n, int abs) {
     secp256k1_int128 a;
     secp256k1_i128_det(&a, t->u, t->v, t->q, t->r);
     if (secp256k1_i128_check_pow2(&a, n, 1)) return 1;
@@ -85,7 +85,7 @@ static int secp256k1_modinv64_det_check_pow2(const secp256k1_modinv64_trans2x2 *
  * to it to bring it to range [0,modulus). If sign < 0, the input will also be negated in the
  * process. The input must have limbs in range (-2^62,2^62). The output will have limbs in range
  * [0,2^62). */
-static void secp256k1_modinv64_normalize_62(secp256k1_modinv64_signed62 *r, int64_t sign, const secp256k1_modinv64_modinfo *modinfo) {
+static void p521_modinv64_normalize_62(p521_modinv64_signed62 *r, int64_t sign, const p521_modinv64_modinfo *modinfo) {
     const int64_t M62 = (int64_t)(UINT64_MAX >> 2);
     int64_t t[P521_MODINV64_LIMBS];
     int64_t cond_negate;
@@ -98,8 +98,8 @@ static void secp256k1_modinv64_normalize_62(secp256k1_modinv64_signed62 *r, int6
         VERIFY_CHECK(r->v[i] >= -M62);
         VERIFY_CHECK(r->v[i] <= M62);
     }
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* r > -2*modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0); /* r < modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* r > -2*modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0); /* r < modulus */
 #endif
     for (i = 0; i < P521_MODINV64_LIMBS; ++i) t[i] = r->v[i];
 
@@ -129,8 +129,8 @@ static void secp256k1_modinv64_normalize_62(secp256k1_modinv64_signed62 *r, int6
         VERIFY_CHECK(t[i] >> 62 == 0);
     }
     secp256k1_memclear_explicit(t, sizeof(t));
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, 0) >= 0); /* r >= 0 */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0); /* r < modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, 0) >= 0); /* r >= 0 */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(r, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0); /* r < modulus */
 }
 
 /* Compute the transition matrix and zeta for 59 divsteps (where zeta=-(delta+1/2)).
@@ -144,7 +144,7 @@ static void secp256k1_modinv64_normalize_62(secp256k1_modinv64_signed62 *r, int6
  *
  * Implements the divsteps_n_matrix function from the explanation.
  */
-static int64_t secp256k1_modinv64_divsteps_59(int64_t zeta, uint64_t f0, uint64_t g0, secp256k1_modinv64_trans2x2 *t) {
+static int64_t p521_modinv64_divsteps_59(int64_t zeta, uint64_t f0, uint64_t g0, p521_modinv64_trans2x2 *t) {
     /* u,v,q,r are the elements of the transformation matrix being built up,
      * starting with the identity matrix times 8 (because the caller expects
      * a result scaled by 2^62). Semantically they are signed integers
@@ -196,7 +196,7 @@ static int64_t secp256k1_modinv64_divsteps_59(int64_t zeta, uint64_t f0, uint64_
     t->r = (int64_t)r;
 
     /* Determinant of 59 divsteps times 8*I is 2^(59 + 6) = 2^65. */
-    VERIFY_CHECK(secp256k1_modinv64_det_check_pow2(t, 65, 0));
+    VERIFY_CHECK(p521_modinv64_det_check_pow2(t, 65, 0));
 
     return zeta;
 }
@@ -211,8 +211,8 @@ static int64_t secp256k1_modinv64_divsteps_59(int64_t zeta, uint64_t f0, uint64_
  *
  * Implements the divsteps_n_matrix_var function from the explanation.
  */
-static int64_t secp256k1_modinv64_divsteps_62_var(int64_t eta, uint64_t f0, uint64_t g0, secp256k1_modinv64_trans2x2 *t) {
-    /* Transformation matrix; see comments in secp256k1_modinv64_divsteps_62. */
+static int64_t p521_modinv64_divsteps_62_var(int64_t eta, uint64_t f0, uint64_t g0, p521_modinv64_trans2x2 *t) {
+    /* Transformation matrix; see comments in p521_modinv64_divsteps_62. */
     uint64_t u = 1, v = 0, q = 0, r = 1;
     uint64_t f = f0, g = g0, m;
     uint32_t w;
@@ -279,7 +279,7 @@ static int64_t secp256k1_modinv64_divsteps_62_var(int64_t eta, uint64_t f0, uint
      * does not change the gcd of f and g, apart from adding a power-of-2 factor to it (which
      * will be divided out again). As each divstep's individual matrix has determinant 2, the
      * aggregate of 62 of them will have determinant 2^62. */
-    VERIFY_CHECK(secp256k1_modinv64_det_check_pow2(t, 62, 0));
+    VERIFY_CHECK(p521_modinv64_det_check_pow2(t, 62, 0));
 
     return eta;
 }
@@ -287,7 +287,7 @@ static int64_t secp256k1_modinv64_divsteps_62_var(int64_t eta, uint64_t f0, uint
 /* Compute the transition matrix and eta for 62 posdivsteps (variable time, eta=-delta), and keep
  * track of the Jacobi symbol along the way. f0 and g0 must be f and g mod 2^64 rather than 2^62,
  * because Jacobi tracking requires knowing (f mod 8) rather than just (f mod 2). */
-static int64_t secp256k1_modinv64_posdivsteps_62_var(int64_t eta, uint64_t f0, uint64_t g0, secp256k1_modinv64_trans2x2 *t, int *jacp) {
+static int64_t p521_modinv64_posdivsteps_62_var(int64_t eta, uint64_t f0, uint64_t g0, p521_modinv64_trans2x2 *t, int *jacp) {
     uint64_t u = 1, v = 0, q = 0, r = 1;
     uint64_t f = f0, g = g0, m;
     uint32_t w;
@@ -347,7 +347,7 @@ static int64_t secp256k1_modinv64_posdivsteps_62_var(int64_t eta, uint64_t f0, u
     t->r = (int64_t)r;
 
     /* Determinant of 62 posdivsteps is +/- 2^62. */
-    VERIFY_CHECK(secp256k1_modinv64_det_check_pow2(t, 62, 1));
+    VERIFY_CHECK(p521_modinv64_det_check_pow2(t, 62, 1));
 
     *jacp = jac;
     return eta;
@@ -360,18 +360,18 @@ static int64_t secp256k1_modinv64_posdivsteps_62_var(int64_t eta, uint64_t f0, u
  *
  * This implements the update_de function from the explanation.
  */
-static void secp256k1_modinv64_update_de_62(secp256k1_modinv64_signed62 *d, secp256k1_modinv64_signed62 *e, const secp256k1_modinv64_trans2x2 *t, const secp256k1_modinv64_modinfo* modinfo) {
+static void p521_modinv64_update_de_62(p521_modinv64_signed62 *d, p521_modinv64_signed62 *e, const p521_modinv64_trans2x2 *t, const p521_modinv64_modinfo* modinfo) {
     const uint64_t M62 = UINT64_MAX >> 2;
     const int64_t u = t->u, v = t->v, q = t->q, r = t->r;
     int64_t md, me, sd, se, di, ei;
     secp256k1_int128 cd, ce;
     int i;
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* d > -2*modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* d <    modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* e > -2*modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* e <    modulus */
-    VERIFY_CHECK(secp256k1_modinv64_abs(u) <= (((int64_t)1 << 62) - secp256k1_modinv64_abs(v))); /* |u|+|v| <= 2^62 */
-    VERIFY_CHECK(secp256k1_modinv64_abs(q) <= (((int64_t)1 << 62) - secp256k1_modinv64_abs(r))); /* |q|+|r| <= 2^62 */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* d > -2*modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* d <    modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* e > -2*modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* e <    modulus */
+    VERIFY_CHECK(p521_modinv64_abs(u) <= (((int64_t)1 << 62) - p521_modinv64_abs(v))); /* |u|+|v| <= 2^62 */
+    VERIFY_CHECK(p521_modinv64_abs(q) <= (((int64_t)1 << 62) - p521_modinv64_abs(r))); /* |q|+|r| <= 2^62 */
 
     /* [md,me] start as zero; plus [u,q] if d is negative; plus [v,r] if e is negative. */
     sd = d->v[P521_MODINV64_LIMBS - 1] >> 63;
@@ -411,10 +411,10 @@ static void secp256k1_modinv64_update_de_62(secp256k1_modinv64_signed62 *d, secp
     d->v[P521_MODINV64_LIMBS - 1] = secp256k1_i128_to_i64(&cd);
     e->v[P521_MODINV64_LIMBS - 1] = secp256k1_i128_to_i64(&ce);
 
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* d > -2*modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* d <    modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* e > -2*modulus */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* e <    modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* d > -2*modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(d, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* d <    modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, -2) > 0); /* e > -2*modulus */
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(e, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);  /* e <    modulus */
 }
 
 /* Compute (t/2^62) * [f, g], where t is a transition matrix for 62 divsteps.
@@ -423,7 +423,7 @@ static void secp256k1_modinv64_update_de_62(secp256k1_modinv64_signed62 *d, secp
  *
  * This implements the update_fg function from the explanation.
  */
-static void secp256k1_modinv64_update_fg_62_var(int len, secp256k1_modinv64_signed62 *f, secp256k1_modinv64_signed62 *g, const secp256k1_modinv64_trans2x2 *t) {
+static void p521_modinv64_update_fg_62_var(int len, p521_modinv64_signed62 *f, p521_modinv64_signed62 *g, const p521_modinv64_trans2x2 *t) {
     const uint64_t M62 = UINT64_MAX >> 2;
     const int64_t u = t->u, v = t->v, q = t->q, r = t->r;
     int64_t fi, gi;
@@ -459,7 +459,7 @@ static void secp256k1_modinv64_update_fg_62_var(int len, secp256k1_modinv64_sign
 
 /* Compute (t/2^62) * [f, g], where t is a transition matrix scaled by 2^62.
  * Fixed-length constant-time version over P521_MODINV64_LIMBS limbs. */
-static void secp256k1_modinv64_update_fg_62(secp256k1_modinv64_signed62 *f, secp256k1_modinv64_signed62 *g, const secp256k1_modinv64_trans2x2 *t) {
+static void p521_modinv64_update_fg_62(p521_modinv64_signed62 *f, p521_modinv64_signed62 *g, const p521_modinv64_trans2x2 *t) {
     const uint64_t M62 = UINT64_MAX >> 2;
     const int64_t u = t->u, v = t->v, q = t->q, r = t->r;
     int64_t fi, gi;
@@ -488,43 +488,43 @@ static void secp256k1_modinv64_update_fg_62(secp256k1_modinv64_signed62 *f, secp
 }
 
 /* Compute the inverse of x modulo modinfo->modulus, and replace x with it (constant time in x). */
-static void secp256k1_modinv64(secp256k1_modinv64_signed62 *x, const secp256k1_modinv64_modinfo *modinfo) {
+static void p521_modinv64(p521_modinv64_signed62 *x, const p521_modinv64_modinfo *modinfo) {
     /* Start with d=0, e=1, f=modulus, g=x, zeta=-1. */
-    secp256k1_modinv64_signed62 d = {{0}};
-    secp256k1_modinv64_signed62 e = {{1}};
-    secp256k1_modinv64_signed62 f = modinfo->modulus;
-    secp256k1_modinv64_signed62 g = *x;
-    secp256k1_modinv64_trans2x2 t;
+    p521_modinv64_signed62 d = {{0}};
+    p521_modinv64_signed62 e = {{1}};
+    p521_modinv64_signed62 f = modinfo->modulus;
+    p521_modinv64_signed62 g = *x;
+    p521_modinv64_trans2x2 t;
     int i;
     int64_t zeta = -1; /* zeta = -(delta+1/2); delta starts at 1/2. */
 
     /* Do P521_MODINV64_CT_ITERS iterations of 59 divsteps each. */
     for (i = 0; i < P521_MODINV64_CT_ITERS; ++i) {
-        zeta = secp256k1_modinv64_divsteps_59(zeta, (uint64_t)f.v[0], (uint64_t)g.v[0], &t);
-        secp256k1_modinv64_update_de_62(&d, &e, &t, modinfo);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, 1) <= 0);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);
+        zeta = p521_modinv64_divsteps_59(zeta, (uint64_t)f.v[0], (uint64_t)g.v[0], &t);
+        p521_modinv64_update_de_62(&d, &e, &t, modinfo);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, 1) <= 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);
 
-        secp256k1_modinv64_update_fg_62(&f, &g, &t);
+        p521_modinv64_update_fg_62(&f, &g, &t);
 
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, 1) <= 0);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, 1) <= 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, -1) > 0);
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &modinfo->modulus, 1) < 0);
     }
 
     /* g == 0 */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, 0) == 0);
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, 0) == 0);
     /* |f| == 1, or (x == 0 and d == 0 and f == modulus) */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, -1) == 0 ||
-                 secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, 1) == 0 ||
-                 (secp256k1_modinv64_mul_cmp_62(x, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, 0) == 0 &&
-                  secp256k1_modinv64_mul_cmp_62(&d, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, 0) == 0 &&
-                  secp256k1_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, 1) == 0));
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, -1) == 0 ||
+                 p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, 1) == 0 ||
+                 (p521_modinv64_mul_cmp_62(x, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, 0) == 0 &&
+                  p521_modinv64_mul_cmp_62(&d, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, 0) == 0 &&
+                  p521_modinv64_mul_cmp_62(&f, P521_MODINV64_LIMBS, &modinfo->modulus, 1) == 0));
 
-    secp256k1_modinv64_normalize_62(&d, f.v[P521_MODINV64_LIMBS - 1], modinfo);
+    p521_modinv64_normalize_62(&d, f.v[P521_MODINV64_LIMBS - 1], modinfo);
     *x = d;
     secp256k1_memclear_explicit(&d, sizeof(d));
     secp256k1_memclear_explicit(&e, sizeof(e));
@@ -534,12 +534,12 @@ static void secp256k1_modinv64(secp256k1_modinv64_signed62 *x, const secp256k1_m
 }
 
 /* Compute the inverse of x modulo modinfo->modulus, and replace x with it (variable time). */
-static void secp256k1_modinv64_var(secp256k1_modinv64_signed62 *x, const secp256k1_modinv64_modinfo *modinfo) {
+static void p521_modinv64_var(p521_modinv64_signed62 *x, const p521_modinv64_modinfo *modinfo) {
     /* Start with d=0, e=1, f=modulus, g=x, eta=-1. */
-    secp256k1_modinv64_signed62 d = {{0}};
-    secp256k1_modinv64_signed62 e = {{1}};
-    secp256k1_modinv64_signed62 f = modinfo->modulus;
-    secp256k1_modinv64_signed62 g = *x;
+    p521_modinv64_signed62 d = {{0}};
+    p521_modinv64_signed62 e = {{1}};
+    p521_modinv64_signed62 f = modinfo->modulus;
+    p521_modinv64_signed62 g = *x;
 #ifdef VERIFY
     int i = 0;
 #endif
@@ -550,17 +550,17 @@ static void secp256k1_modinv64_var(secp256k1_modinv64_signed62 *x, const secp256
     /* Do iterations of 62 divsteps each until g=0. */
     while (1) {
         /* Compute transition matrix and new eta after 62 divsteps. */
-        secp256k1_modinv64_trans2x2 t;
-        eta = secp256k1_modinv64_divsteps_62_var(eta, f.v[0], g.v[0], &t);
+        p521_modinv64_trans2x2 t;
+        eta = p521_modinv64_divsteps_62_var(eta, f.v[0], g.v[0], &t);
         /* Update d,e using that transition matrix. */
-        secp256k1_modinv64_update_de_62(&d, &e, &t, modinfo);
+        p521_modinv64_update_de_62(&d, &e, &t, modinfo);
         /* Update f,g using that transition matrix. */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, -1) > 0); /* f > -modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, -1) > 0); /* g > -modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g <  modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, -1) > 0); /* f > -modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, -1) > 0); /* g > -modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g <  modulus */
 
-        secp256k1_modinv64_update_fg_62_var(len, &f, &g, &t);
+        p521_modinv64_update_fg_62_var(len, &f, &g, &t);
         /* If the bottom limb of g is zero, there is a chance that g=0. */
         if (g.v[0] == 0) {
             cond = 0;
@@ -586,26 +586,26 @@ static void secp256k1_modinv64_var(secp256k1_modinv64_signed62 *x, const secp256
         }
 
         VERIFY_CHECK(++i < P521_MODINV64_MAX_ITERS);
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, -1) > 0); /* f > -modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, -1) > 0); /* g > -modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g <  modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, -1) > 0); /* f > -modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, -1) > 0); /* g > -modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g <  modulus */
     }
 
     /* At this point g is 0 and (if g was not originally 0) f must now equal +/- GCD of
      * the initial f, g values i.e. +/- 1, and d now contains +/- the modular inverse. */
 
     /* g == 0 */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &SECP256K1_SIGNED62_ONE, 0) == 0);
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &P521_SIGNED62_ONE, 0) == 0);
     /* |f| == 1, or (x == 0 and d == 0 and f == modulus) */
-    VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &SECP256K1_SIGNED62_ONE, -1) == 0 ||
-                 secp256k1_modinv64_mul_cmp_62(&f, len, &SECP256K1_SIGNED62_ONE, 1) == 0 ||
-                 (secp256k1_modinv64_mul_cmp_62(x, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, 0) == 0 &&
-                  secp256k1_modinv64_mul_cmp_62(&d, P521_MODINV64_LIMBS, &SECP256K1_SIGNED62_ONE, 0) == 0 &&
-                  secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) == 0));
+    VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &P521_SIGNED62_ONE, -1) == 0 ||
+                 p521_modinv64_mul_cmp_62(&f, len, &P521_SIGNED62_ONE, 1) == 0 ||
+                 (p521_modinv64_mul_cmp_62(x, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, 0) == 0 &&
+                  p521_modinv64_mul_cmp_62(&d, P521_MODINV64_LIMBS, &P521_SIGNED62_ONE, 0) == 0 &&
+                  p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) == 0));
 
     /* Optionally negate d, normalize to [0,modulus), and return it. */
-    secp256k1_modinv64_normalize_62(&d, f.v[len - 1], modinfo);
+    p521_modinv64_normalize_62(&d, f.v[len - 1], modinfo);
     *x = d;
 }
 
@@ -619,10 +619,10 @@ static void secp256k1_modinv64_var(secp256k1_modinv64_signed62 *x, const secp256
 #endif
 
 /* Compute the Jacobi symbol of x modulo modinfo->modulus (variable time). gcd(x,modulus) must be 1. */
-static int secp256k1_jacobi64_maybe_var(const secp256k1_modinv64_signed62 *x, const secp256k1_modinv64_modinfo *modinfo) {
+static int p521_jacobi64_maybe_var(const p521_modinv64_signed62 *x, const p521_modinv64_modinfo *modinfo) {
     /* Start with f=modulus, g=x, eta=-1. */
-    secp256k1_modinv64_signed62 f = modinfo->modulus;
-    secp256k1_modinv64_signed62 g = *x;
+    p521_modinv64_signed62 f = modinfo->modulus;
+    p521_modinv64_signed62 g = *x;
     int j, len = P521_MODINV64_LIMBS;
     int64_t eta = -1; /* eta = -delta; delta is initially 1 */
     int64_t cond, fn, gn;
@@ -643,15 +643,15 @@ static int secp256k1_jacobi64_maybe_var(const secp256k1_modinv64_signed62 *x, co
 
     for (count = 0; count < P521_JACOBI64_ITERATIONS; ++count) {
         /* Compute transition matrix and new eta after 62 posdivsteps. */
-        secp256k1_modinv64_trans2x2 t;
-        eta = secp256k1_modinv64_posdivsteps_62_var(eta, (uint64_t)f.v[0] | ((uint64_t)f.v[1] << 62), (uint64_t)g.v[0] | ((uint64_t)g.v[1] << 62), &t, &jac);
+        p521_modinv64_trans2x2 t;
+        eta = p521_modinv64_posdivsteps_62_var(eta, (uint64_t)f.v[0] | ((uint64_t)f.v[1] << 62), (uint64_t)g.v[0] | ((uint64_t)g.v[1] << 62), &t, &jac);
         /* Update f,g using that transition matrix. */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 0) > 0); /* f > 0 */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 0) > 0); /* g > 0 */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g < modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 0) > 0); /* f > 0 */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 0) > 0); /* g > 0 */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g < modulus */
 
-        secp256k1_modinv64_update_fg_62_var(len, &f, &g, &t);
+        p521_modinv64_update_fg_62_var(len, &f, &g, &t);
         /* If the bottom limb of f is 1, there is a chance that f=1. */
         if (f.v[0] == 1) {
             cond = 0;
@@ -672,14 +672,14 @@ static int secp256k1_jacobi64_maybe_var(const secp256k1_modinv64_signed62 *x, co
         /* If so, reduce length. */
         if (cond == 0) --len;
 
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 0) > 0); /* f > 0 */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 0) > 0); /* g > 0 */
-        VERIFY_CHECK(secp256k1_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g < modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 0) > 0); /* f > 0 */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&f, len, &modinfo->modulus, 1) <= 0); /* f <= modulus */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 0) > 0); /* g > 0 */
+        VERIFY_CHECK(p521_modinv64_mul_cmp_62(&g, len, &modinfo->modulus, 1) < 0);  /* g < modulus */
     }
 
     /* The loop failed to converge to f=g. Return 0, indicating unknown result. */
     return 0;
 }
 
-#endif /* SECP256K1_MODINV64_IMPL_H */
+#endif /* P521_MODINV64_IMPL_H */
