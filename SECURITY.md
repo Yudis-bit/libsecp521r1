@@ -1,8 +1,16 @@
 # Security Policy
 
-## Reporting a Vulnerability
+> **Note (`libsecp521r1` / `p521/`):** This repository is a research fork of
+> `bitcoin-core/secp256k1` adding a NIST P-521 (`secp521r1`) implementation under
+> `p521/`. **Do NOT send security reports for `p521/` code to
+> `secp256k1-security@bitcoincore.org`.** Report `p521/` issues through the
+> `rbitcoin-org/libsecp521r1` repository (GitHub Security Advisories or issues).
 
-To report security issues send an email to secp256k1-security@bitcoincore.org (not for support).
+## Reporting a Vulnerability in Upstream `libsecp256k1`
+
+To report security issues affecting unmodified upstream `libsecp256k1` code
+outside `p521/`, send an email to secp256k1-security@bitcoincore.org (not for
+support).
 
 The following keys may be used to communicate sensitive information to developers:
 
