@@ -37,6 +37,137 @@ static void gej_mul_simple_ex(p521_gej *r, const p521_ge *p, const p521_scalar *
     }
 }
 
+struct ex_multi_data {
+    const p521_scalar *scs;
+    const p521_ge *pts;
+    size_t fail_idx;
+};
+
+static int ex_multi_cb(p521_scalar *sc, p521_ge *pt, size_t idx, void *data) {
+    const struct ex_multi_data *d = (const struct ex_multi_data *)data;
+    if (idx == d->fail_idx) {
+        return 0;
+    }
+    *sc = d->scs[idx];
+    *pt = d->pts[idx];
+    return 1;
+}
+
+static void test_ecmult_multi_scratch(const secp521r1_context *ctx) {
+    p521_scalar scs[11], g_sc;
+    p521_ge pts[11];
+    p521_gej ref, got_null, got_tiny, got_chunk, got_full;
+    secp521r1_scratch_space *sc_tiny, *sc_chunk, *sc_full;
+    struct ex_multi_data cbdata;
+    unsigned char seed[16] = { 0x91, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+                               0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x10, 0x20 };
+    size_t i, fixed_bytes, per_pt, chunk3_size, full_size;
+    const size_t counts[5] = { 0, 1, 2, 6, 11 };
+    size_t ci;
+
+    p521_testrand_seed(seed);
+    for (i = 0; i < 11; i++) {
+        p521_gej pj;
+        p521_scalar k;
+        unsigned char b[66];
+        int ov;
+        p521_scalar_set_int(&k, (unsigned int)(i + 2));
+        p521_ecmult_gen(&ctx->ecmult_gen_ctx, &pj, &k);
+        p521_ge_set_gej_var(&pts[i], &pj);
+        if (i == 0 || i == 10) {
+            /* Small scalars (different wbits lengths). */
+            p521_scalar_set_int(&scs[i], (unsigned int)(i * 37 + 5));
+        } else {
+            /* Full-width 521-bit random scalars; force odd indices to be high (> n/2)
+             * to exercise the is_high negation path in p521_ecmult_wnaf_i8. */
+            p521_testrand_b66_test(b);
+            b[0] &= 0x01;
+            p521_scalar_set_b66(&scs[i], b, &ov);
+            if (p521_scalar_is_zero(&scs[i])) {
+                p521_scalar_set_int(&scs[i], (unsigned int)(i + 7));
+            }
+            if ((i & 1) && !p521_scalar_is_high(&scs[i])) {
+                p521_scalar_negate(&scs[i], &scs[i]);
+            } else if (!(i & 1) && p521_scalar_is_high(&scs[i])) {
+                p521_scalar_negate(&scs[i], &scs[i]);
+            }
+        }
+    }
+    /* Indices 3, 4, 5 form an all-inactive 3-point chunk (zero / infinity / zero). */
+    p521_scalar_set_int(&scs[3], 0);
+    p521_ge_set_infinity(&pts[4]);
+    p521_scalar_set_int(&scs[5], 0);
+    /* High full-width generator scalar too. */
+    p521_scalar_set_int(&g_sc, 12345U);
+    p521_scalar_negate(&g_sc, &g_sc);
+    CHECK(p521_scalar_is_high(&g_sc));
+
+    fixed_bytes = (size_t)ECMULT_TABLE_SIZE_A * sizeof(p521_fe);
+    per_pt = p521_strauss_per_point_bytes();
+    /* Size sc_chunk dynamically so max_chunk == 3 across all P521_WINDOW_A (2..6),
+     * forcing 4 chunks for n=11 including one completely inactive chunk [3..5]. */
+    chunk3_size = fixed_bytes + 3 * per_pt + P521_STRAUSS_SCRATCH_OBJECTS * 16 + 128;
+    full_size = fixed_bytes + 12 * per_pt + P521_STRAUSS_SCRATCH_OBJECTS * 16 + 1024;
+
+    sc_tiny = secp521r1_scratch_space_create(ctx, 256);
+    sc_chunk = secp521r1_scratch_space_create(ctx, chunk3_size);
+    sc_full = secp521r1_scratch_space_create(ctx, full_size);
+    CHECK(sc_tiny != NULL && sc_chunk != NULL && sc_full != NULL);
+    CHECK(p521_strauss_max_points(&ctx->error_callback, sc_tiny) < 2);
+    CHECK(p521_strauss_max_points(&ctx->error_callback, sc_chunk) == 3);
+    CHECK(p521_strauss_max_points(&ctx->error_callback, sc_full) >= 11);
+
+    cbdata.scs = scs;
+    cbdata.pts = pts;
+    cbdata.fail_idx = (size_t)-1;
+
+    for (ci = 0; ci < 5; ci++) {
+        size_t n = counts[ci];
+        int with_g;
+        for (with_g = 0; with_g <= 1; with_g++) {
+            const p521_scalar *gp = with_g ? &g_sc : NULL;
+            p521_gej_set_infinity(&ref);
+            if (gp != NULL) {
+                gej_mul_simple_ex(&ref, &p521_ge_const_g, gp);
+            }
+            for (i = 0; i < n; i++) {
+                if (!p521_scalar_is_zero(&scs[i]) && !pts[i].infinity) {
+                    p521_gej term;
+                    gej_mul_simple_ex(&term, &pts[i], &scs[i]);
+                    p521_gej_add_var(&ref, &ref, &term, NULL);
+                }
+            }
+            CHECK(p521_ecmult_multi_var(&ctx->error_callback, NULL, &got_null, gp, ex_multi_cb, &cbdata, n) == 1);
+            CHECK(p521_ecmult_multi_var(&ctx->error_callback, sc_tiny, &got_tiny, gp, ex_multi_cb, &cbdata, n) == 1);
+            CHECK(p521_ecmult_multi_var(&ctx->error_callback, sc_chunk, &got_chunk, gp, ex_multi_cb, &cbdata, n) == 1);
+            CHECK(p521_ecmult_multi_var(&ctx->error_callback, sc_full, &got_full, gp, ex_multi_cb, &cbdata, n) == 1);
+            CHECK(p521_gej_eq_var(&got_null, &ref));
+            CHECK(p521_gej_eq_var(&got_tiny, &ref));
+            CHECK(p521_gej_eq_var(&got_chunk, &ref));
+            CHECK(p521_gej_eq_var(&got_full, &ref));
+        }
+    }
+
+    /* Callback failure must return 0 and restore scratch checkpoint cleanly on all paths. */
+    {
+        size_t max_tiny_before = secp256k1_scratch_max_allocation(&ctx->error_callback, sc_tiny, 0);
+        size_t max_chunk_before = secp256k1_scratch_max_allocation(&ctx->error_callback, sc_chunk, 0);
+        size_t max_full_before = secp256k1_scratch_max_allocation(&ctx->error_callback, sc_full, 0);
+        cbdata.fail_idx = 4;
+        CHECK(p521_ecmult_multi_var(&ctx->error_callback, NULL, &got_null, &g_sc, ex_multi_cb, &cbdata, 11) == 0);
+        CHECK(p521_ecmult_multi_var(&ctx->error_callback, sc_tiny, &got_tiny, &g_sc, ex_multi_cb, &cbdata, 11) == 0);
+        CHECK(p521_ecmult_multi_var(&ctx->error_callback, sc_chunk, &got_chunk, &g_sc, ex_multi_cb, &cbdata, 11) == 0);
+        CHECK(p521_ecmult_multi_var(&ctx->error_callback, sc_full, &got_full, &g_sc, ex_multi_cb, &cbdata, 11) == 0);
+        CHECK(secp256k1_scratch_max_allocation(&ctx->error_callback, sc_tiny, 0) == max_tiny_before);
+        CHECK(secp256k1_scratch_max_allocation(&ctx->error_callback, sc_chunk, 0) == max_chunk_before);
+        CHECK(secp256k1_scratch_max_allocation(&ctx->error_callback, sc_full, 0) == max_full_before);
+    }
+
+    secp521r1_scratch_space_destroy(ctx, sc_tiny);
+    secp521r1_scratch_space_destroy(ctx, sc_chunk);
+    secp521r1_scratch_space_destroy(ctx, sc_full);
+}
+
 int main(void) {
     secp521r1_context *ctx;
     p521_ge pts[65];
@@ -181,6 +312,8 @@ int main(void) {
         p521_ecmult_const(&c2, &p0, &two);
         CHECK(p521_gej_eq_var(&dbl, &c2));
     }
+
+    test_ecmult_multi_scratch(ctx);
 
     secp521r1_context_destroy(ctx);
     printf("FULL-ORDER EXHAUSTIVE TESTS PASSED.\n");

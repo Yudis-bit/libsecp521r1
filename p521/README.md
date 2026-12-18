@@ -87,6 +87,46 @@ bash ci/check_repro.sh        # verify SHA-256 vectors + bit-for-bit generator &
 See [BENCHMARKING.md](BENCHMARKING.md) for performance details and
 [doc/GCP_SETUP.md](doc/GCP_SETUP.md) for ephemeral GCP Spot CI setup.
 
+## Embedded & Low-Stack Targets
+
+`libsecp521r1` requires zero heap allocation across all cryptographic operations
+(and zero heap allocation at context creation when using the
+`secp521r1_context_preallocated_*` API).
+
+The table below reports **per-function compiled stack frames** (`gcc -O2
+-Wstack-usage` on x86-64) for both the 64-bit `9×58` and portable 32-bit
+`21×25` (`-DUSE_FORCE_WIDEMUL_INT64`) field backends, alongside estimated
+**peak call-chain stack depth** (including callees):
+
+| Function / Call Chain | `9×58` (`W_A=6`) | `9×58` (`W_A=4`) | `21×25` (`W_A=6`) | `21×25` (`W_A=4`) |
+|---|---:|---:|---:|---:|
+| `p521_ecmult_verify_antipa` (frame) | `9.7 KB` | `4.9 KB`* | `10.9 KB` | `5.3 KB`* |
+| `p521_ecmult` (frame) | `5.7 KB` | `3.0 KB` | `6.3 KB` | `3.2 KB` |
+| `p521_ecmult_const` (frame) | `4.4 KB` | `4.4 KB` | `5.0 KB` | `5.0 KB` |
+| `p521_ecmult_multi_simple_var` (frame) | `1.2 KB` | `1.2 KB` | `1.1 KB` | `1.1 KB` |
+| **Peak chain: Schnorr verify** (`verify` → `antipa` → `coz`) | `~12.6 KB` | `~6.2 KB` | `~14.0 KB` | `~6.8 KB` |
+| **Peak chain: MuSig2 keyagg** (`pubkey_agg` → `simple_var` → `ecmult`) | `~8.4 KB` | `~5.7 KB` | `~8.9 KB` | `~5.9 KB` |
+| **Peak chain: ECDSA verify / recover** | `~7.3 KB` | `~4.6 KB` | `~8.1 KB` | `~5.0 KB` |
+
+<sub>*At `-DP521_WINDOW_A=4`, GCC inlines `p521_ecmult_verify_antipa` into `p521_schnorr_verify_equation` (4.9 KB / 5.3 KB combined frame). `secp521r1_musig_pubkey_agg` passes `scratch = NULL` to `p521_ecmult_multi_var` (matching upstream `libsecp256k1`), using `p521_ecmult_multi_simple_var`. CI enforces `-Wframe-larger-than=6144` on `-DP521_WINDOW_A=4` (`9×58` and `21×25`) and `-Wframe-larger-than=5120` on `-DP521_WINDOW_A=2`.</sub>
+
+For constrained MCUs and hardware wallets (e.g., 16 KB thread stacks and tight
+flash budgets), compile with `-DP521_WINDOW_A=4` (valid range `2..6`; `2` cuts
+`p521_ecmult` to `2.3 KB`). To also shrink the precomputed verification `G`
+table in flash, pass `ECMULT_WINDOW_SIZE` **consistently** when regenerating
+and in every subsequent build:
+
+```sh
+make -C p521 clean
+make -C p521 ECMULT_WINDOW_SIZE=4 precompute
+make -C p521 ECMULT_WINDOW_SIZE=4 CFLAGS="-O2 -DP521_WINDOW_A=4" check
+```
+
+> **Note:** `make precompute` overwrites the tracked `p521/src/precomputed_ecmult.c`
+> (default `ECMULT_WINDOW_SIZE=13`), which will intentionally differ from
+> `p521/ci/check_repro.sh`. For out-of-tree builds, invoke
+> `./build/precompute_ecmult /path/to/custom_precomputed_ecmult.c` directly.
+
 ## Credits & Acknowledgments
 
 This library builds directly on the specifications, implementations, and research

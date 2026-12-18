@@ -7,19 +7,30 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-echo "=== [1/4] EXHAUSTIVE_TEST_ORDER (7, 17, 61) on default 64-bit field_9x58 ==="
+echo "=== [1/5] EXHAUSTIVE_TEST_ORDER (7, 17, 61) on default 64-bit field_9x58 ==="
 make -C p521 clean
 make -C p521 check-exhaustive-orders
 
-echo "=== [2/4] EXHAUSTIVE_TEST_ORDER (7, 17, 61) on portable 32-bit field_21x25 ==="
+echo "=== [2/5] EXHAUSTIVE_TEST_ORDER (7, 17, 61) on portable 32-bit field_21x25 ==="
 make -C p521 clean
 make -C p521 CFLAGS="-O2 -DUSE_FORCE_WIDEMUL_INT64" check-exhaustive-orders
 
-echo "=== [3/4] Standalone ASan/UBSan fuzzer (halt_on_error=1) ==="
+echo "=== [3/5] Embedded low-stack profiles (-DP521_WINDOW_A=4 & =2, -DVERIFY, frame gate) ==="
+make -C p521 clean
+make -C p521 CFLAGS="-O2 -DP521_WINDOW_A=4 -DVERIFY -Werror -Wframe-larger-than=6144" build/secp521r1.o
+make -C p521 CFLAGS="-O2 -DP521_WINDOW_A=4 -DVERIFY -Werror" check-tests
+make -C p521 clean
+make -C p521 CFLAGS="-O2 -DUSE_FORCE_WIDEMUL_INT64 -DP521_WINDOW_A=4 -DVERIFY -Werror -Wframe-larger-than=6144" build/secp521r1.o
+make -C p521 CFLAGS="-O2 -DUSE_FORCE_WIDEMUL_INT64 -DP521_WINDOW_A=4 -DVERIFY -Werror" check-tests
+make -C p521 clean
+make -C p521 CFLAGS="-O2 -DP521_WINDOW_A=2 -DVERIFY -Werror -Wframe-larger-than=5120" build/secp521r1.o
+make -C p521 CFLAGS="-O2 -DP521_WINDOW_A=2 -DVERIFY -Werror" check-tests
+
+echo "=== [4/5] Standalone ASan/UBSan fuzzer (halt_on_error=1) ==="
 make -C p521 clean
 make -C p521 check-fuzz
 
-echo "=== [4/4] Real clang libFuzzer smoke (-runs=5000) ==="
+echo "=== [5/5] Real clang libFuzzer smoke (-runs=5000) ==="
 if command -v clang >/dev/null 2>&1; then
     make -C p521 fuzz-libfuzzer
 else

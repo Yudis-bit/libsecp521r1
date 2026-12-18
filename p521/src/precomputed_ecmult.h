@@ -17,6 +17,9 @@ extern "C" {
 #ifndef ECMULT_WINDOW_SIZE
 #define ECMULT_WINDOW_SIZE 13
 #endif
+#if ECMULT_WINDOW_SIZE < 2 || ECMULT_WINDOW_SIZE > 24
+#error "ECMULT_WINDOW_SIZE must be between 2 and 24"
+#endif
 
 #define ECMULT_TABLE_SIZE(w) (1L << ((w) - 2))
 

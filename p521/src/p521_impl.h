@@ -21,12 +21,13 @@
 #include "group_impl.h"
 #include "shake256_impl.h"
 #include "sha512_impl.h"
+#include "scratch.h"
+#include "scratch_impl.h"
 #include "ecmult_impl.h"
 #include "ecmult_const_impl.h"
 #include "ecmult_gen_impl.h"
 #include "eckey_impl.h"
 #include "ecdsa_impl.h"
-#include "scratch_impl.h"
 #include "hsort_impl.h"
 
 #include <stdlib.h>
