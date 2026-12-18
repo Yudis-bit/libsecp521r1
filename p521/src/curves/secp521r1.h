@@ -25,8 +25,9 @@
 #define P521_MODINV32_P_INV30 0x3fffffffUL
 #define P521_MODINV32_N {0x11386409L, 0x2dbedc7aL, 0x19c47aebL, 0x2d726e22L, 0x09a5d03bL, 0x300523dcL, 0x3966b7fcL, 0x21e0efcbL, 0x3ffa5186L, 0x3fffffffL, 0x3fffffffL, 0x3fffffffL, 0x3fffffffL, 0x3fffffffL, 0x3fffffffL, 0x3fffffffL, 0x3fffffffL, 0x000007ffL}
 #define P521_MODINV32_N_INV30 0x06566a39UL
-/* Bernstein-Yang half-delta bound for 521-bit moduli: ceil(590 * 521 / 256) = 1201 divsteps.
- * 43 * 30 = 1290 divsteps (+7.4% safety margin over 1201). */
+/* Half-delta SafeGCD bound for b=521: <= 1203 (invariant-hull proof checked by
+ * p521/tools/verify_safegcd_bound.py; 1201 via sipa/safegcd-bounds/genproofhd.md).
+ * 43 * 30 = 1290 divsteps (+87 over 1203; see p521/doc/safegcd_p521.md). */
 #define P521_MODINV32_CT_ITERS 43
 #define P521_MODINV32_MAX_ITERS 55
 #else
@@ -48,8 +49,9 @@
 #define P521_MODINV64_P_INV62 0x3fffffffffffffffULL
 #define P521_MODINV64_N {0x3b6fb71e91386409ULL, 0x2ed726e226711ebaULL, 0x3cc0148f709a5d03ULL, 0x21a1e0efcbe59adfULL, 0x3ffffffffffffa51ULL, 0x3fffffffffffffffULL, 0x3fffffffffffffffULL, 0x3fffffffffffffffULL, 0x0000000001ffffffULL}
 #define P521_MODINV64_N_INV62 0x22d0a33286566a39ULL
-/* Bernstein-Yang half-delta bound for 521-bit moduli: ceil(590 * 521 / 256) = 1201 divsteps.
- * 22 * 59 = 1298 divsteps (+8.1% safety margin over 1201). */
+/* Half-delta SafeGCD bound for b=521: <= 1203 (invariant-hull proof checked by
+ * p521/tools/verify_safegcd_bound.py; 1201 via sipa/safegcd-bounds/genproofhd.md).
+ * 22 * 59 = 1298 divsteps (+95 over 1203; see p521/doc/safegcd_p521.md). */
 #define P521_MODINV64_CT_ITERS 22
 #define P521_MODINV64_MAX_ITERS 28
 #endif

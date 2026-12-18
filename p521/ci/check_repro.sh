@@ -15,8 +15,9 @@ if [ -z "$CHECKSUMS" ]; then
 fi
 (cd p521 && printf '%s\n' "$CHECKSUMS" | sha256sum -c -)
 
-echo "=== [2/7] Verifying pure-Python reference self-checks ==="
+echo "=== [2/7] Verifying pure-Python reference & SafeGCD b=521 bound proof ==="
 python3 p521/tools/reference.py
+python3 p521/tools/verify_safegcd_bound.py
 
 echo "=== [3/7] Verifying upstream sync manifest & public header hygiene ==="
 python3 p521/tools/check_upstream_sync.py

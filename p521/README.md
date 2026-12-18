@@ -63,7 +63,9 @@ All 10 public C89/C++ headers live in `p521/include/`:
   length-framed domain separation) and FIPS 180-4 **SHA-512** (ECDSA & RFC 6979),
   avoiding the 128-bit collision ceiling of SHA-256.
 - **Constant-time secret paths:** `9×58` (`uint128`) and `21×25` (`uint64`)
-  Mersenne fields, Bernstein–Yang `modinv64`/`modinv32` (`9×62` / `18×30`),
+  Mersenne fields, Bernstein–Yang `modinv64`/`modinv32` (`9×62` / `18×30`,
+  with machine-checked `b = 521` termination bounds in
+  [doc/safegcd_p521.md](doc/safegcd_p521.md)),
   constant-time scalar arithmetic, Brier–Joye unified $a = -3$ group addition,
   blinded signed-digit `11×6×8` comb (`ecmult_gen`), and Hamburg 5-bit signed-digit
   `ecmult_const`, verified under Valgrind `ctime_tests`.
@@ -160,7 +162,8 @@ of many contributors in the Bitcoin and cryptography communities:
   - Brier & Joye (2002) — *Weierstrass Elliptic Curves and Side-Channel
     Attacks* (unified $a = -3$ addition)
   - Bernstein & Yang (2019) — *Fast constant-time gcd computation and modular
-    inversion* (SafeGCD)
+    inversion* (SafeGCD); Pieter Wuille's [`sipa/safegcd-bounds`](https://github.com/sipa/safegcd-bounds)
+    invariant convex-hull half-delta termination proof methodology
   - Mike Hamburg (2012) — signed-digit comb and constant-time scalar
     multiplication
   - Mehdi Tibouchi (2014) — *Elligator Squared* (`ePrint 2014/043`)
