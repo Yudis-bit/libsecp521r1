@@ -78,6 +78,12 @@ static const secp521r1_context p521_context_static_ = {
 };
 const secp521r1_context *const secp521r1_context_static = &p521_context_static_;
 
+/* A context is proper if its ecmult_gen table has been built. This rejects
+ * secp521r1_context_static as well as zeroed or destroyed contexts. */
+static int p521_context_is_proper(const secp521r1_context *ctx) {
+    return p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx);
+}
+
 /* Check that the compiler does not miscompile memcmp (upstream GCC bug 95189).
  * GCC 9.2..9.5, 10.1, 10.2 at -O2/-O3 may stop comparing at the first zero
  * byte of a constant array. */
@@ -137,7 +143,7 @@ size_t secp521r1_context_preallocated_size(unsigned int flags) {
 
 size_t secp521r1_context_preallocated_clone_size(const secp521r1_context *ctx) {
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(ctx != secp521r1_context_static);
+    ARG_CHECK(p521_context_is_proper(ctx));
     return sizeof(secp521r1_context);
 }
 
@@ -190,7 +196,7 @@ secp521r1_context *secp521r1_context_create(unsigned int flags) {
 secp521r1_context *secp521r1_context_preallocated_clone(const secp521r1_context *ctx, void *prealloc) {
     secp521r1_context *ret;
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(ctx != secp521r1_context_static);
+    ARG_CHECK(p521_context_is_proper(ctx));
     ARG_CHECK(prealloc != NULL);
     ret = (secp521r1_context *)prealloc;
     *ret = *ctx;
@@ -201,7 +207,7 @@ secp521r1_context *secp521r1_context_clone(const secp521r1_context *ctx) {
     secp521r1_context *ret;
     size_t prealloc_size;
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(ctx != secp521r1_context_static);
+    ARG_CHECK(p521_context_is_proper(ctx));
     prealloc_size = secp521r1_context_preallocated_clone_size(ctx);
     ret = (secp521r1_context *)checked_malloc(&ctx->error_callback, prealloc_size);
     ret = secp521r1_context_preallocated_clone(ctx, ret);
@@ -209,7 +215,7 @@ secp521r1_context *secp521r1_context_clone(const secp521r1_context *ctx) {
 }
 
 void secp521r1_context_preallocated_destroy(secp521r1_context *ctx) {
-    ARG_CHECK_VOID(ctx != secp521r1_context_static);
+    ARG_CHECK_VOID(ctx == NULL || p521_context_is_proper(ctx));
     if (ctx != NULL) {
         p521_ecmult_gen_context_clear(&ctx->ecmult_gen_ctx);
         p521_ecmult_const_blind_clear(&ctx->ecmult_const_blind);
@@ -217,7 +223,7 @@ void secp521r1_context_preallocated_destroy(secp521r1_context *ctx) {
 }
 
 void secp521r1_context_destroy(secp521r1_context *ctx) {
-    ARG_CHECK_VOID(ctx != secp521r1_context_static);
+    ARG_CHECK_VOID(ctx == NULL || p521_context_is_proper(ctx));
     if (ctx != NULL) {
         secp521r1_context_preallocated_destroy(ctx);
         free(ctx);
@@ -281,11 +287,18 @@ static void secp521r1_pubkey_save(secp521r1_pubkey *pubkey, p521_ge *ge) {
 
 int secp521r1_ec_pubkey_parse(const secp521r1_context *ctx, secp521r1_pubkey *pubkey, const unsigned char *input, size_t inputlen) {
     p521_ge Q;
+    int ok;
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(pubkey != NULL);
-    memset(pubkey, 0, sizeof(*pubkey));
+    if (input == NULL) {
+        memset(pubkey, 0, sizeof(*pubkey));
+    }
     ARG_CHECK(input != NULL);
-    if (!p521_eckey_pubkey_parse(&Q, input, inputlen)) {
+    /* Parse before clearing pubkey so accidental overlap does not turn a
+     * packed66 input into the valid point (0, +sqrt(b)). */
+    ok = p521_eckey_pubkey_parse(&Q, input, inputlen);
+    memset(pubkey, 0, sizeof(*pubkey));
+    if (!ok) {
         return 0;
     }
     secp521r1_pubkey_save(pubkey, &Q);
@@ -319,7 +332,9 @@ int secp521r1_ec_pubkey_serialize(const secp521r1_context *ctx, unsigned char *o
     } else {
         ARG_CHECK(0);
     }
-    memset(output, 0, len);
+    /* 0x00^66 is a valid packed66 P-521 point (0, +sqrt(b)); fill failed
+     * packed66 serialization with unparseable 0xFF bytes instead. */
+    memset(output, (mode == P521_PUBKEY_MODE_PACKED) ? 0xff : 0, len);
     if (secp521r1_pubkey_load(ctx, &Q, pubkey)) {
         ret = p521_eckey_pubkey_serialize(&Q, output, &len, mode);
         if (ret) {
@@ -333,17 +348,23 @@ int secp521r1_ec_pubkey_serialize(const secp521r1_context *ctx, unsigned char *o
 int secp521r1_ec_pubkey_cmp(const secp521r1_context *ctx, const secp521r1_pubkey *pubkey0, const secp521r1_pubkey *pubkey1) {
     unsigned char out[2][66];
     const secp521r1_pubkey *pk[2];
+    int ok[2];
     int i;
 
     VERIFY_CHECK(ctx != NULL);
     pk[0] = pubkey0; pk[1] = pubkey1;
     for (i = 0; i < 2; i++) {
         size_t out_size = sizeof(out[i]);
-        if (!secp521r1_ec_pubkey_serialize(ctx, out[i], &out_size, pk[i], SECP521R1_EC_PACKED)) {
+        ok[i] = secp521r1_ec_pubkey_serialize(ctx, out[i], &out_size, pk[i], SECP521R1_EC_PACKED);
+        if (!ok[i]) {
             /* Zero failed serialization to preserve strict weak ordering even if
-             * a custom illegal_callback returns instead of aborting. */
+             * a custom illegal_callback returns instead of aborting; compare ok[]
+             * first so failed keys never alias valid point (0, +sqrt(b)). */
             memset(out[i], 0, sizeof(out[i]));
         }
+    }
+    if (ok[0] != ok[1]) {
+        return ok[0] ? 1 : -1;
     }
     return memcmp(out[0], out[1], sizeof(out[0]));
 }
@@ -702,9 +723,11 @@ int secp521r1_ec_pubkey_tweak_add(const secp521r1_context *ctx, secp521r1_pubkey
     ARG_CHECK(pubkey != NULL);
     ARG_CHECK(tweak66 != NULL);
 
+    /* Apply tweak66 before clearing pubkey so accidental overlap does not turn
+     * the tweak into zero and return success. */
     ret = secp521r1_pubkey_load(ctx, &p, pubkey);
-    memset(pubkey, 0, sizeof(*pubkey));
     ret = ret && secp521r1_ec_pubkey_tweak_add_helper(&p, tweak66);
+    memset(pubkey, 0, sizeof(*pubkey));
     if (ret) {
         secp521r1_pubkey_save(pubkey, &p);
     }
@@ -793,10 +816,8 @@ static void p521_ecmult_const_blind_set(p521_ecmult_const_blind *b, const unsign
 
 int secp521r1_context_randomize(secp521r1_context *ctx, const unsigned char *seed32) {
     VERIFY_CHECK(ctx != NULL);
-    ARG_CHECK(ctx != secp521r1_context_static);
-    if (p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx)) {
-        p521_ecmult_gen_blind(&ctx->ecmult_gen_ctx, seed32);
-    }
+    ARG_CHECK(p521_context_is_proper(ctx));
+    p521_ecmult_gen_blind(&ctx->ecmult_gen_ctx, seed32);
     p521_ecmult_const_blind_set(&ctx->ecmult_const_blind, seed32);
     return 1;
 }

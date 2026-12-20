@@ -174,7 +174,7 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_ec_pubkey_parse(
     size_t inputlen
 ) SECP521R1_ARG_NONNULL(1) SECP521R1_ARG_NONNULL(2) SECP521R1_ARG_NONNULL(3);
 
-SECP521R1_API int secp521r1_ec_pubkey_serialize(
+SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_ec_pubkey_serialize(
     const secp521r1_context *ctx,
     unsigned char *output,
     size_t *outputlen,

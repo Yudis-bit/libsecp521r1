@@ -201,13 +201,21 @@ int secp521r1_silentpayments_sender_create_outputs(
     int ret, sum_is_zero;
 
     VERIFY_CHECK(ctx != NULL);
+    /* Zero every non-NULL output entry up front so documented zeroing on error
+     * also holds for the early illegal-argument returns below. */
+    if (generated_outputs != NULL) {
+        for (i = 0; i < n_recipients; i++) {
+            if (generated_outputs[i] != NULL) {
+                memset(generated_outputs[i], 0, sizeof(*generated_outputs[i]));
+            }
+        }
+    }
     ARG_CHECK(p521_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(generated_outputs != NULL);
     ARG_CHECK(recipients != NULL);
     ARG_CHECK(n_recipients > 0);
     for (i = 0; i < n_recipients; i++) {
         ARG_CHECK(generated_outputs[i] != NULL);
-        memset(generated_outputs[i], 0, sizeof(*generated_outputs[i]));
     }
     ARG_CHECK(outpoint_smallest36 != NULL);
     ARG_CHECK((n_seckeys > 0) || (n_keypairs > 0));
@@ -355,7 +363,8 @@ int secp521r1_silentpayments_recipient_label_serialize(const secp521r1_context *
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(out66 != NULL);
-    memset(out66, 0, 66);
+    /* 0x00^66 is a valid packed66 P-521 point (0, +sqrt(b)); fill failure with 0xFF. */
+    memset(out66, 0xff, 66);
     ARG_CHECK(label != NULL);
 
     if (!p521_sp_label_load(ctx, &ge, label)) {

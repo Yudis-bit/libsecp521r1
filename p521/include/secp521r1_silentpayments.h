@@ -117,7 +117,7 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_silentpayments_recipien
  *  Out:   out66: pointer to a 66-byte array to store the serialized label.
  *  In:    label: pointer to the label.
  */
-SECP521R1_API int secp521r1_silentpayments_recipient_label_serialize(
+SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_silentpayments_recipient_label_serialize(
     const secp521r1_context *ctx,
     unsigned char *out66,
     const secp521r1_silentpayments_label *label
