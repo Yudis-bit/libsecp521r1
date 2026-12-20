@@ -26,10 +26,15 @@ with top 7 bits masked (`h[0] &= 0x01`) and strict rejection if `0` or `>= n`
   untrusted data (returning `0` on corruption rather than aborting) and scrubs all
   secret intermediates (`scan_key_scalar`, `shared_secret`, per-iteration tweaks and
   label buffers) via `secp256k1_memclear_explicit`.
-- **Constant-time scope (upstream parity):** Computing the ECDH shared secret
-  (`p521_sp_create_shared_secret`) runs in constant time in `scan_key66` / sender
-  secret keys via `p521_ecmult_const` and constant-time `ge_set_gej`. Matching
-  upstream `libsecp256k1`'s Silent Payments module, the per-output tweak scalar `t_k`
-  is explicitly declassified before `eckey_pubkey_tweak_add` (variable-time `ecmult`)
-  because matching outputs are already branched on by the scanner; deployments that
-  require hiding `t_k` from a local timing observer should treat scanning as sensitive.
+- **Constant-time scope:** Computing the ECDH shared secret
+  (`p521_sp_create_shared_secret`) runs in constant time via
+  `p521_ecmult_const_blinded` and constant-time `p521_ge_set_gej`. In addition,
+  both sender (`p521_sp_create_output_pubkey`) and scanner
+  (`secp521r1_silentpayments_recipient_scan_outputs`) compute `B_spend + t_k*G`
+  in constant time via `p521_sp_pubkey_tweak_add_ct` (`p521_ecmult_gen`, or
+  `p521_ecmult_const_blinded` on `secp521r1_context_static`, followed by
+  complete `p521_gej_add_ge`, constant-time `p521_ge_set_gej`, and canonical
+  `p521_fe_normalize` mod `p = 2^521 - 1` before declassifying the public
+  output point `P_k`). Only the 1-bit `valid` / `is_inf` flags and the canonical
+  public output point are declassified; matching outputs are still branched on
+  by the scanner as required by the API.

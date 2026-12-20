@@ -61,7 +61,8 @@ typedef struct secp521r1_silentpayments_recipient {
  *  Args:                ctx: pointer to a context object
  *                            (not secp521r1_context_static).
  *  Out:   generated_outputs: array of pointers to secp521r1_pubkey, one per
- *                            recipient (zeroed on error).
+ *                            recipient (every non-NULL entry is zeroed on
+ *                            error, including illegal arguments).
  *  In:           recipients: array of pointers to recipients (temporarily
  *                            reordered during execution and restored before
  *                            returning).
@@ -112,7 +113,8 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_silentpayments_recipien
 
 /** Serialize a Silent Payments label to 66-byte packed format.
  *
- *  Returns: 1 on success, 0 on invalid arguments.
+ *  Returns: 1 on success, 0 on invalid arguments (on failure, out66 is filled
+ *           with unparseable 0xFF bytes, since 0x00^66 is a valid P-521 point).
  *  Args:    ctx: pointer to a context object.
  *  Out:   out66: pointer to a 66-byte array to store the serialized label.
  *  In:    label: pointer to the label.
@@ -219,11 +221,16 @@ typedef struct secp521r1_silentpayments_found_output {
  *  In:      tx_outputs:             array of pointers to n_tx_outputs transaction
  *                                   output public keys (may be NULL if n_tx_outputs == 0).
  *           n_tx_outputs:           number of transaction outputs in tx_outputs.
+ *                                   At least one output is required for the scan
+ *                                   to succeed: with zero outputs and otherwise
+ *                                   valid arguments, *n_found_outputs is set to
+ *                                   0 and the function returns 0.
  *           scan_key66:             66-byte recipient scan secret key.
  *           prevouts_summary:       untrusted prevouts summary from the sender/tx.
  *           unlabeled_spend_pubkey: recipient's unlabeled spend public key.
  *           label_lookup:           optional callback to look up labels (may be NULL).
- *           label_context:          opaque pointer passed to label_lookup (may be NULL).
+ *           label_context:          opaque pointer passed to label_lookup (must be
+ *                                   NULL when label_lookup is NULL).
  */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_silentpayments_recipient_scan_outputs(
     const secp521r1_context *ctx,

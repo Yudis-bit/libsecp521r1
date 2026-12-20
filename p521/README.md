@@ -80,8 +80,13 @@ All 10 public C89/C++ headers live in `p521/include/`:
   (`make check-timing`).
 - **Zero floating-point / strict C89:** Compiles cleanly with `-std=c89
   -pedantic-errors -mgeneral-regs-only -Wall -Wextra -Werror`.
-- **Explicit stack scrubbing:** Secret temporaries and one-shot MuSig2
-  `secnonce` structs are wiped via `secp256k1_memclear_explicit`.
+- **Explicit buffer scrubbing & threat-model scope:** Named secret buffers,
+  one-shot MuSig2 `secnonce` structs, and once-per-operation blinding/inversion
+  state (`zeta`, `zz`, `z2`/`z3`) are wiped via `secp256k1_memclear_explicit`;
+  compiler register spills and leaf field/group temporaries are not guaranteed
+  to be scrubbed. Matching upstream `libsecp256k1`, physical fault-injection
+  resistance is out of scope (Schnorr/adaptor signing does include self-verify
+  and recommends non-NULL `aux_rand32`).
 
 ## Build, Test & Benchmark
 
