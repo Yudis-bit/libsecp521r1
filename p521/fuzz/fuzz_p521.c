@@ -122,12 +122,16 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         }
         case 2: {
             /* Schnorr verify & Adaptor preverify on arbitrary bytes. */
-            if (len >= 66 + 132) {
-                secp521r1_pubkey pk;
+            /* Layout: pubkey(66) || adaptor_point(66) || sig(132) || msg(rest). */
+            if (len >= 66 + 66 + 132) {
+                secp521r1_pubkey pk, adaptor_pk;
                 if (secp521r1_ec_pubkey_parse(fuzz_ctx, &pk, buf, 66)) {
-                    int s_ok = secp521r1_schnorrsig_verify(fuzz_ctx, buf + 66, buf + 198, len - 198, &pk);
-                    int a_ok = secp521r1_adaptor_preverify(fuzz_ctx, buf + 66, buf + 198, len - 198, &pk, &pk);
-                    FUZZ_CHECK((s_ok == 0 || s_ok == 1) && (a_ok == 0 || a_ok == 1));
+                    int s_ok = secp521r1_schnorrsig_verify(fuzz_ctx, buf + 132, buf + 264, len - 264, &pk);
+                    FUZZ_CHECK(s_ok == 0 || s_ok == 1);
+                    if (secp521r1_ec_pubkey_parse(fuzz_ctx, &adaptor_pk, buf + 66, 66)) {
+                        int a_ok = secp521r1_adaptor_preverify(fuzz_ctx, buf + 132, buf + 264, len - 264, &pk, &adaptor_pk);
+                        FUZZ_CHECK(a_ok == 0 || a_ok == 1);
+                    }
                 }
             }
             break;
@@ -284,7 +288,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 #if defined(FUZZ_STANDALONE)
 /* Standalone deterministic runner (used when libFuzzer is not linked). */
 int main(void) {
-    uint8_t buf[256];
+    uint8_t buf[512];
     uint64_t s = 0x9e3779b97f4a7c15ULL;
     int iter, i;
 
