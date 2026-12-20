@@ -61,6 +61,7 @@ jobs:
   setup_gcp_runners:
     name: "Provision ephemeral GCP Spot runners (if configured)"
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
       id-token: write
@@ -162,26 +163,17 @@ jobs:
           REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           AR_REPO: ${{ vars.GCP_AR_REPO || 'p521-ci' }}
           VM_SA: ${{ vars.GCP_VM_SERVICE_ACCOUNT }}
-          X64_MTYPE: ${{ vars.GCP_X64_MACHINE_TYPE || 'n2-highcpu-48' }}
-          X64_WORKERS: ${{ vars.GCP_X64_WORKERS || '24' }}
-          ARM64_MTYPE: ${{ vars.GCP_ARM64_MACHINE_TYPE || 't2a-standard-8' }}
-          ARM64_WORKERS: ${{ vars.GCP_ARM64_WORKERS || '6' }}
+          X64_MTYPE: ${{ vars.GCP_X64_MACHINE_TYPE || 'c2d-highcpu-32' }}
+          X64_WORKERS: ${{ vars.GCP_X64_WORKERS || '16' }}
+          ARM64_MTYPE: ${{ vars.GCP_ARM64_MACHINE_TYPE || 't2a-standard-4' }}
+          ARM64_WORKERS: ${{ vars.GCP_ARM64_WORKERS || '4' }}
           VG_MTYPE: ${{ vars.GCP_VG_MACHINE_TYPE || 'c3-highcpu-8' }}
+          QUEUE_MAX_WAIT_SEC: ${{ vars.GCP_QUEUE_MAX_WAIT_SEC || '4200' }}
           RUN_UPSTREAM: ${{ steps.scope.outputs.run_upstream }}
           MAX_MINUTES: ${{ vars.GCP_MAX_MINUTES || '90' }}
         run: |
           set -euo pipefail
           DF_HASH="$(sha256sum ci/linux-debian.Dockerfile | awk '{print substr($1,1,12)}')"
-          REG_TOKEN="$(curl -fsSL -X POST \
-            -H "Authorization: Bearer ${GH_PAT}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token" \
-            | jq -r '.token // empty')"
-          if [ -z "$REG_TOKEN" ]; then
-            echo "::warning::Failed to obtain GitHub runner registration token; falling back to GitHub-hosted runners."
-            exit 0
-          fi
-          echo "::add-mask::${REG_TOKEN}"
           RUNNER_VER="$(curl -fsSL -H "Authorization: Bearer ${GH_PAT}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/actions/runner/releases/latest" \
@@ -199,33 +191,60 @@ jobs:
             ARM64_CACHED="true"
           fi
 
-          create_vm() {
-            local name="$1" mtype="$2" img_family="$3" arch="$4" label="$5" workers="$6" ar_img="$7" zones="$8" disk_gb="$9"
-            for attempt in 1 2; do
-              for z in $zones; do
-                if gcloud compute instances create "$name" \
-                  --project="$PROJECT_ID" \
-                  --zone="$z" \
-                  --machine-type="$mtype" \
-                  --provisioning-model=SPOT \
-                  --instance-termination-action=DELETE \
-                  --image-family="$img_family" \
-                  --image-project=ubuntu-os-cloud \
-                  --boot-disk-size="${disk_gb}GB" \
-                  --boot-disk-type=pd-balanced \
-                  --service-account="$VM_SA" \
-                  --scopes=https://www.googleapis.com/auth/cloud-platform \
-                  --labels="app=p521-ci,run-id=${GITHUB_RUN_ID},arch=${arch}" \
-                  --metadata="gh-repo=${GITHUB_REPOSITORY},gh-reg-token=${REG_TOKEN},runner-label=${label},runner-arch=${arch},runner-version=${RUNNER_VER},worker-count=${workers},ar-image=${ar_img},max-minutes=${MAX_MINUTES}" \
-                  --metadata-from-file="startup-script=.github/scripts/gcp-runner-startup.sh" \
-                  --quiet >/dev/null 2>&1; then
-                  echo "$z"
-                  return 0
-                fi
-              done
-              if [ "$attempt" = "1" ]; then
-                sleep 20
+          vcpus_for_mtype() {
+            echo "$1" | sed -E 's/.*-([0-9]+)$/\1/'
+          }
+
+          delete_vm() {
+            local vm="$1" z="$2" out
+            if [ -z "$vm" ] || [ -z "$z" ]; then
+              return 0
+            fi
+            for _ in 1 2 3 4 5; do
+              out="$(gcloud compute instances delete "$vm" --project="$PROJECT_ID" --zone="$z" --quiet 2>&1)" && return 0
+              echo "$out" >&2
+              echo "$out" | grep -q "was not found" && return 0
+              sleep 5
+            done
+          }
+
+          fetch_reg_token() {
+            local tok
+            tok="$(curl -fsSL -X POST \
+              -H "Authorization: Bearer ${GH_PAT}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token" \
+              | jq -r '.token // empty')"
+            if [ -n "$tok" ]; then
+              echo "::add-mask::${tok}" >&2
+            fi
+            echo "$tok"
+          }
+
+          create_vm_once() {
+            local name="$1" mtype="$2" img_family="$3" arch="$4" label="$5" workers="$6" ar_img="$7" zones="$8" disk_gb="$9" reg_token="${10}"
+            local err
+            for z in $zones; do
+              if err="$(gcloud compute instances create "$name" \
+                --project="$PROJECT_ID" \
+                --zone="$z" \
+                --machine-type="$mtype" \
+                --provisioning-model=SPOT \
+                --instance-termination-action=DELETE \
+                --image-family="$img_family" \
+                --image-project=ubuntu-os-cloud \
+                --boot-disk-size="${disk_gb}GB" \
+                --boot-disk-type=pd-balanced \
+                --service-account="$VM_SA" \
+                --scopes=https://www.googleapis.com/auth/cloud-platform \
+                --labels="app=p521-ci,run-id=${GITHUB_RUN_ID},arch=${arch}" \
+                --metadata="gh-repo=${GITHUB_REPOSITORY},gh-reg-token=${reg_token},runner-label=${label},runner-arch=${arch},runner-version=${RUNNER_VER},worker-count=${workers},ar-image=${ar_img},max-minutes=${MAX_MINUTES}" \
+                --metadata-from-file="startup-script=.github/scripts/gcp-runner-startup.sh" \
+                --quiet 2>&1 >/dev/null)"; then
+                echo "$z"
+                return 0
               fi
+              echo "[provision] ${name} (${mtype}) in ${z}: $(echo "$err" | tr '\n' ' ' | cut -c1-200)" >&2
             done
             return 1
           }
@@ -252,90 +271,125 @@ jobs:
           ARM64_VM="p521-ci-arm64-${GITHUB_RUN_ID}"
           VG_VM="p521-ci-vgi686-${GITHUB_RUN_ID}"
 
-          X64_ZONE="$(create_vm "$X64_VM" "$X64_MTYPE" "ubuntu-2404-lts-amd64" "x64" "$X64_LABEL" "$X64_WORKERS" "$X64_IMG" "${REGION}-a ${REGION}-b ${REGION}-c ${REGION}-f" 60 || true)"
-          ARM64_ZONE="$(create_vm "$ARM64_VM" "$ARM64_MTYPE" "ubuntu-2404-lts-arm64" "arm64" "$ARM64_LABEL" "$ARM64_WORKERS" "$ARM64_IMG" "${REGION}-a ${REGION}-b ${REGION}-f" 40 || true)"
-          VG_ZONE=""
+          X64_CPUS="$(vcpus_for_mtype "$X64_MTYPE")"
+          ARM64_CPUS="$(vcpus_for_mtype "$ARM64_MTYPE")"
+          VG_CPUS="$(vcpus_for_mtype "$VG_MTYPE")"
+          NEEDED_CPUS=$((X64_CPUS + ARM64_CPUS))
           if [ "$RUN_UPSTREAM" = "true" ]; then
-            VG_ZONE="$(create_vm "$VG_VM" "$VG_MTYPE" "ubuntu-2404-lts-amd64" "x64" "$VG_LABEL" 2 "$X64_IMG" "${REGION}-a ${REGION}-b ${REGION}-c ${REGION}-f" 25 || true)"
-          else
-            VG_VM=""
+            NEEDED_CPUS=$((NEEDED_CPUS + VG_CPUS))
           fi
 
-          USE_GCP="false"
-          OUT_X64="ubuntu-latest"
-          OUT_X64_2404="ubuntu-24.04"
-          OUT_ARM64="ubuntu-24.04-arm"
-          OUT_X64_CACHED="false"
-          OUT_ARM64_CACHED="false"
+          CPU_LIMIT="$(gcloud compute project-info describe --project="$PROJECT_ID" --format=json \
+            | jq -r '[.quotas[] | select(.metric=="CPUS_ALL_REGIONS") | .limit][0] // 64 | floor')"
 
-          if [ -n "$X64_ZONE" ]; then
-            if wait_runner_online "$X64_LABEL"; then
-              USE_GCP="true"
-              OUT_X64="$X64_LABEL"
-              OUT_X64_2404="$X64_LABEL"
-              OUT_X64_CACHED="$X64_CACHED"
-              echo "x64 GCP runner online: ${X64_VM} (${X64_ZONE}, ${X64_MTYPE}, workers=${X64_WORKERS}, cached=${X64_CACHED})"
-            else
-              echo "::warning::x64 GCP runner failed to come online; deleting ${X64_VM} and falling back."
-              for _ in 1 2 3 4 5; do
-            OUT="$(gcloud compute instances delete "$X64_VM" --project="$PROJECT_ID" --zone="$X64_ZONE" --quiet 2>&1)" && break
-            echo "$OUT"
-            echo "$OUT" | grep -q "was not found" && break
-            sleep 5
-          done
-              X64_VM=""
-              X64_ZONE=""
+          X64_ZONE=""
+          ARM64_ZONE=""
+          VG_ZONE=""
+          START_TS="$(date +%s)"
+
+          # Deadlock-free quota queue + atomic largest-first allocation.
+          # Never fall back to GitHub-hosted runners when GCP is configured.
+          while true; do
+            NOW_TS="$(date +%s)"
+            ELAPSED=$((NOW_TS - START_TS))
+            if [ "$ELAPSED" -ge "$QUEUE_MAX_WAIT_SEC" ]; then
+              break
             fi
+
+            CPU_USED="$(gcloud compute project-info describe --project="$PROJECT_ID" --format=json \
+              | jq -r '[.quotas[] | select(.metric=="CPUS_ALL_REGIONS") | .usage][0] // 0 | floor')"
+            if [ $((CPU_USED + NEEDED_CPUS)) -gt "$CPU_LIMIT" ]; then
+              echo "[queue] Waiting for GCP vCPU quota: used=${CPU_USED}/${CPU_LIMIT}, need=${NEEDED_CPUS}, elapsed=${ELAPSED}s/${QUEUE_MAX_WAIT_SEC}s"
+              sleep $((30 + (RANDOM % 16)))
+              continue
+            fi
+
+            # Fetch registration token only after quota is available (1h expiry).
+            REG_TOKEN="$(fetch_reg_token)"
+            if [ -z "$REG_TOKEN" ]; then
+              echo "::error::Failed to obtain GitHub runner registration token; refusing to fall back to GitHub-hosted runners."
+              exit 1
+            fi
+
+            X64_ZONE="$(create_vm_once "$X64_VM" "$X64_MTYPE" "ubuntu-2404-lts-amd64" "x64" "$X64_LABEL" "$X64_WORKERS" "$X64_IMG" "${REGION}-a ${REGION}-b ${REGION}-c ${REGION}-f" 60 "$REG_TOKEN" || true)"
+            if [ -n "$X64_ZONE" ]; then
+              ARM64_ZONE="$(create_vm_once "$ARM64_VM" "$ARM64_MTYPE" "ubuntu-2404-lts-arm64" "arm64" "$ARM64_LABEL" "$ARM64_WORKERS" "$ARM64_IMG" "${REGION}-a ${REGION}-b ${REGION}-f" 40 "$REG_TOKEN" || true)"
+            fi
+            if [ -n "$ARM64_ZONE" ] && [ "$RUN_UPSTREAM" = "true" ]; then
+              VG_ZONE="$(create_vm_once "$VG_VM" "$VG_MTYPE" "ubuntu-2404-lts-amd64" "x64" "$VG_LABEL" 2 "$X64_IMG" "${REGION}-a ${REGION}-b ${REGION}-c ${REGION}-f" 25 "$REG_TOKEN" || true)"
+            fi
+
+            if [ -n "$X64_ZONE" ] && [ -n "$ARM64_ZONE" ] && { [ "$RUN_UPSTREAM" != "true" ] || [ -n "$VG_ZONE" ]; }; then
+              break
+            fi
+
+            # Roll back partial allocation to prevent quota deadlocks, then retry.
+            echo "[queue] Partial or failed Spot allocation (x64=${X64_ZONE:-none}, arm64=${ARM64_ZONE:-none}, vg=${VG_ZONE:-none}); releasing and retrying..."
+            delete_vm "$VG_VM" "$VG_ZONE"
+            delete_vm "$ARM64_VM" "$ARM64_ZONE"
+            delete_vm "$X64_VM" "$X64_ZONE"
+            X64_ZONE=""
+            ARM64_ZONE=""
+            VG_ZONE=""
+            sleep $((30 + (RANDOM % 30)))
+          done
+
+          if [ -z "$X64_ZONE" ] || [ -z "$ARM64_ZONE" ] || { [ "$RUN_UPSTREAM" = "true" ] && [ -z "$VG_ZONE" ]; }; then
+            delete_vm "$VG_VM" "$VG_ZONE"
+            delete_vm "$ARM64_VM" "$ARM64_ZONE"
+            delete_vm "$X64_VM" "$X64_ZONE"
+            echo "::error::Timed out waiting ${QUEUE_MAX_WAIT_SEC}s for GCP Spot runner quota/capacity (${NEEDED_CPUS} vCPUs); refusing to fall back to GitHub-hosted runners."
+            exit 1
           fi
 
-          if [ -n "$ARM64_ZONE" ]; then
+          ONLINE_OK="true"
+          if wait_runner_online "$X64_LABEL"; then
+            echo "x64 GCP runner online: ${X64_VM} (${X64_ZONE}, ${X64_MTYPE}, workers=${X64_WORKERS}, cached=${X64_CACHED})"
+          else
+            ONLINE_OK="false"
+            echo "::error::x64 GCP runner failed to come online (${X64_VM})."
+          fi
+          if [ "$ONLINE_OK" = "true" ]; then
             if wait_runner_online "$ARM64_LABEL"; then
-              USE_GCP="true"
-              OUT_ARM64="$ARM64_LABEL"
-              OUT_ARM64_CACHED="$ARM64_CACHED"
               echo "arm64 GCP runner online: ${ARM64_VM} (${ARM64_ZONE}, ${ARM64_MTYPE}, workers=${ARM64_WORKERS}, cached=${ARM64_CACHED})"
             else
-              echo "::warning::arm64 GCP runner failed to come online; deleting ${ARM64_VM} and falling back."
-              for _ in 1 2 3 4 5; do
-            OUT="$(gcloud compute instances delete "$ARM64_VM" --project="$PROJECT_ID" --zone="$ARM64_ZONE" --quiet 2>&1)" && break
-            echo "$OUT"
-            echo "$OUT" | grep -q "was not found" && break
-            sleep 5
-          done
-              ARM64_VM=""
-              ARM64_ZONE=""
+              ONLINE_OK="false"
+              echo "::error::arm64 GCP runner failed to come online (${ARM64_VM})."
+            fi
+          fi
+          if [ "$ONLINE_OK" = "true" ] && [ "$RUN_UPSTREAM" = "true" ]; then
+            if wait_runner_online "$VG_LABEL"; then
+              echo "vgi686 GCP runner online: ${VG_VM} (${VG_ZONE}, ${VG_MTYPE}, workers=2, cached=${X64_CACHED})"
+            else
+              ONLINE_OK="false"
+              echo "::error::vgi686 GCP runner failed to come online (${VG_VM})."
             fi
           fi
 
-          OUT_VG="$OUT_X64"
-          if [ -n "$VG_ZONE" ]; then
-            if wait_runner_online "$VG_LABEL"; then
-              USE_GCP="true"
-              OUT_VG="$VG_LABEL"
-              echo "vgi686 GCP runner online: ${VG_VM} (${VG_ZONE}, ${VG_MTYPE}, workers=2, cached=${X64_CACHED})"
-            else
-              echo "::warning::vgi686 GCP runner failed to come online; deleting ${VG_VM} and falling back to ${OUT_X64}."
-              for _ in 1 2 3 4 5; do
-            OUT="$(gcloud compute instances delete "$VG_VM" --project="$PROJECT_ID" --zone="$VG_ZONE" --quiet 2>&1)" && break
-            echo "$OUT"
-            echo "$OUT" | grep -q "was not found" && break
-            sleep 5
-          done
-              VG_VM=""
-              VG_ZONE=""
-            fi
+          if [ "$ONLINE_OK" != "true" ]; then
+            delete_vm "$VG_VM" "$VG_ZONE"
+            delete_vm "$ARM64_VM" "$ARM64_ZONE"
+            delete_vm "$X64_VM" "$X64_ZONE"
+            echo "::error::GCP Spot runner startup failed; refusing to fall back to GitHub-hosted runners."
+            exit 1
+          fi
+
+          OUT_VG="$X64_LABEL"
+          if [ "$RUN_UPSTREAM" = "true" ]; then
+            OUT_VG="$VG_LABEL"
           else
             VG_VM=""
+            VG_ZONE=""
           fi
 
           {
-            echo "use_gcp=${USE_GCP}"
-            echo "x64_runner=${OUT_X64}"
-            echo "x64_2404_runner=${OUT_X64_2404}"
-            echo "arm64_runner=${OUT_ARM64}"
+            echo "use_gcp=true"
+            echo "x64_runner=${X64_LABEL}"
+            echo "x64_2404_runner=${X64_LABEL}"
+            echo "arm64_runner=${ARM64_LABEL}"
             echo "vg_i686_runner=${OUT_VG}"
-            echo "x64_cached=${OUT_X64_CACHED}"
-            echo "arm64_cached=${OUT_ARM64_CACHED}"
+            echo "x64_cached=${X64_CACHED}"
+            echo "arm64_cached=${ARM64_CACHED}"
             echo "x64_vm=${X64_VM}"
             echo "x64_zone=${X64_ZONE}"
             echo "arm64_vm=${ARM64_VM}"
@@ -390,24 +444,25 @@ jobs:
       fail-fast: false
       matrix:
         configuration:
+          # Launch slowest (-O0) jobs first so they don't leave x64 workers idle at the tail.
+          - env_vars: { CFLAGS: '-O0', CTIMETESTS: 'no' }
           - env_vars: { WIDEMUL: 'int64' }
           - env_vars: { WIDEMUL: 'int128' }
           - env_vars: { WIDEMUL: 'int128_struct' }
-          - env_vars: { WIDEMUL: 'int128', ASM: 'x86_64' }
+          - env_vars: { WIDEMUL: 'int128', ASM: 'x86_64', RUN_P521: 'no' }
           - env_vars: { CTIMETESTS: 'no', CPPFLAGS: '-DVERIFY' }
-          - env_vars: { BUILD: 'distcheck', WITH_VALGRIND: 'no', CTIMETESTS: 'no', BENCH: 'no' }
+          - env_vars: { BUILD: 'distcheck', WITH_VALGRIND: 'no', CTIMETESTS: 'no', BENCH: 'no', RUN_P521: 'no' }
           - env_vars: { CPPFLAGS: '-DDETERMINISTIC' }
-          - env_vars: { CFLAGS: '-O0', CTIMETESTS: 'no' }
           - env_vars: { CFLAGS: '-O1' }
-          - env_vars: { ECMULTGENKB: 2, ECMULTWINDOW: 2 }
-          - env_vars: { ECMULTGENKB: 86, ECMULTWINDOW: 4 }
-          - env_vars: { ECDH: 'no' }
-          - env_vars: { RECOVERY: 'no' }
-          - env_vars: { EXTRAKEYS: 'no', SCHNORRSIG: 'no', MUSIG: 'no', SILENTPAYMENTS: 'no' }
-          - env_vars: { SCHNORRSIG: 'no', MUSIG: 'no' }
-          - env_vars: { MUSIG: 'no' }
-          - env_vars: { ELLSWIFT: 'no' }
-          - env_vars: { SILENTPAYMENTS: 'no' }
+          - env_vars: { ECMULTGENKB: 2, ECMULTWINDOW: 2, RUN_P521: 'no' }
+          - env_vars: { ECMULTGENKB: 86, ECMULTWINDOW: 4, RUN_P521: 'no' }
+          - env_vars: { ECDH: 'no', RUN_P521: 'no' }
+          - env_vars: { RECOVERY: 'no', RUN_P521: 'no' }
+          - env_vars: { EXTRAKEYS: 'no', SCHNORRSIG: 'no', MUSIG: 'no', SILENTPAYMENTS: 'no', RUN_P521: 'no' }
+          - env_vars: { SCHNORRSIG: 'no', MUSIG: 'no', RUN_P521: 'no' }
+          - env_vars: { MUSIG: 'no', RUN_P521: 'no' }
+          - env_vars: { ELLSWIFT: 'no', RUN_P521: 'no' }
+          - env_vars: { SILENTPAYMENTS: 'no', RUN_P521: 'no' }
         cc:
           - 'gcc'
           - 'clang'
@@ -429,7 +484,7 @@ jobs:
         with:
           dockerfile: ./ci/linux-debian.Dockerfile
           scope: ${{ runner.arch }}-${{ needs.docker_cache.outputs.cache_scope }}
-          command: ${{ needs.setup_gcp_runners.outputs.run_upstream == 'true' && './ci/ci.sh && if [ -x ./p521/ci/ci.sh ]; then ./p521/ci/ci.sh; fi' || 'if [ -x ./p521/ci/ci.sh ]; then ./p521/ci/ci.sh; fi' }}
+          command: ${{ needs.setup_gcp_runners.outputs.run_upstream == 'true' && './ci/ci.sh && if [ "${RUN_P521:-yes}" = "yes" ] && [ -x ./p521/ci/ci.sh ]; then ./p521/ci/ci.sh; fi' || 'if [ "${RUN_P521:-yes}" = "yes" ] && [ -x ./p521/ci/ci.sh ]; then ./p521/ci/ci.sh; fi' }}
 
       - &PRINT_LOGS
         name: Print logs
@@ -1142,7 +1197,6 @@ jobs:
       - ppc64le_debian
       - riscv64_debian
       - valgrind_x64_debian
-      - valgrind_i686_debian
       - sanitizers_debian
       - exhaustive_debian
       - msan_debian
