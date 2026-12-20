@@ -121,6 +121,8 @@ SECP256K1_INLINE static void p521_ge_impl_set_gej(p521_ge *r, p521_gej *a) {
     p521_fe_set_int(&a->z, 1);
     r->x = a->x;
     r->y = a->y;
+    p521_fe_clear(&z2);
+    p521_fe_clear(&z3);
 }
 static void p521_ge_set_gej(p521_ge *r, p521_gej *a) {
     P521_GEJ_VERIFY(a);
@@ -865,6 +867,7 @@ SECP256K1_INLINE static void p521_gej_impl_rescale(p521_gej *r, const p521_fe *s
     p521_fe_mul(&r->y, &r->y, &zz);
     p521_fe_mul(&r->y, &r->y, s);
     p521_fe_mul(&r->z, &r->z, s);
+    p521_fe_clear(&zz);
 }
 static void p521_gej_rescale(p521_gej *r, const p521_fe *s) {
     P521_GEJ_VERIFY(r); P521_FE_VERIFY(s);

@@ -531,6 +531,7 @@ static void p521_modinv64(p521_modinv64_signed62 *x, const p521_modinv64_modinfo
     secp256k1_memclear_explicit(&f, sizeof(f));
     secp256k1_memclear_explicit(&g, sizeof(g));
     secp256k1_memclear_explicit(&t, sizeof(t));
+    secp256k1_memclear_explicit(&zeta, sizeof(zeta));
 }
 
 /* Compute the inverse of x modulo modinfo->modulus, and replace x with it (variable time). */
