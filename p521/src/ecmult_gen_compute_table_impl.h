@@ -10,6 +10,7 @@
 #include "ecmult_gen_compute_table.h"
 #include "group_impl.h"
 #include "field_impl.h"
+#include "scalar_impl.h"
 #include "util.h"
 
 /* Compute Mike Hamburg signed-digit multi-comb table for p521_ecmult_gen.

@@ -308,6 +308,8 @@ static void p521_fe_impl_to_storage(p521_fe_storage *r, const p521_fe *a) {
 static void p521_fe_impl_from_storage(p521_fe *r, const p521_fe_storage *a) {
     uint64_t acc = 0;
     int bits = 0, w = 0, i;
+    /* Storage holds a 521-bit value: only the low 9 bits of the top word may be set. */
+    VERIFY_CHECK((a->n[16] >> 9) == 0);
     for (i = 0; i < 20; i++) {
         if (bits < 25) {
             acc |= ((uint64_t)a->n[w++]) << bits;

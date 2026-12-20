@@ -3,6 +3,8 @@
 
 #include "secp521r1.h"
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -43,7 +45,7 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_hd_derive_priv(
     const secp521r1_context *ctx,
     secp521r1_hd_xpriv *child,
     const secp521r1_hd_xpriv *parent,
-    unsigned int index
+    uint32_t index
 ) SECP521R1_ARG_NONNULL(1) SECP521R1_ARG_NONNULL(2) SECP521R1_ARG_NONNULL(3);
 
 /* Derive a non-hardened child extended public key (index < 0x80000000). */
@@ -51,7 +53,7 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_hd_derive_pub(
     const secp521r1_context *ctx,
     secp521r1_hd_xpub *child,
     const secp521r1_hd_xpub *parent,
-    unsigned int index
+    uint32_t index
 ) SECP521R1_ARG_NONNULL(1) SECP521R1_ARG_NONNULL(2) SECP521R1_ARG_NONNULL(3);
 
 /* Compute the 32-byte libp521/v4 key identifier D(32, "hd/id", packed66(pk)). */

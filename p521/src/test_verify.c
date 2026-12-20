@@ -340,7 +340,7 @@ static void test_roasbeef_vectors(const secp521r1_context *ctx) {
         CHECK(memcmp(id32, p521_rv_hd_hd_master_id, 32) == 0);
 
         /* Hardened child 7' */
-        CHECK(secp521r1_hd_derive_priv(ctx, &h, &m, (unsigned int)SECP521R1_HD_HARDENED_BIT | 7U) == 1);
+        CHECK(secp521r1_hd_derive_priv(ctx, &h, &m, (uint32_t)(SECP521R1_HD_HARDENED_BIT | 7U)) == 1);
         CHECK(secp521r1_hd_xpriv_serialize(ctx, out146, &h) == 1);
         CHECK(memcmp(out146, p521_rv_hd_hd_hardened_private, 146) == 0);
         CHECK(memcmp(out146 + 80, p521_rv_shake_hardened, 66) == 0);
@@ -365,7 +365,7 @@ static void test_roasbeef_vectors(const secp521r1_context *ctx) {
         CHECK(memcmp(out146, p521_rv_hd_hd_normal_public, 146) == 0);
         CHECK(memcmp(out146 + 80, p521_rv_shake_normalPub, 66) == 0);
         /* Hardened public derivation MUST fail */
-        CHECK(secp521r1_hd_derive_pub(ctx, &np_from_pub, &hp, (unsigned int)SECP521R1_HD_HARDENED_BIT) == 0);
+        CHECK(secp521r1_hd_derive_pub(ctx, &np_from_pub, &hp, (uint32_t)SECP521R1_HD_HARDENED_BIT) == 0);
     }
 
     /* 3b. Schnorr (shake256.txt) & Adaptor (adaptor.txt) */

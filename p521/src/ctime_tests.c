@@ -332,7 +332,7 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         SECP256K1_CHECKMEM_DEFINE(&mp, sizeof(mp));
         CHECK(ret == 1);
 
-        ret = secp521r1_hd_derive_priv(ctx, &ch, &m, (unsigned int)SECP521R1_HD_HARDENED_BIT | 7U);
+        ret = secp521r1_hd_derive_priv(ctx, &ch, &m, (uint32_t)(SECP521R1_HD_HARDENED_BIT | 7U));
         SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
         CHECK(ret == 1);
 
@@ -358,7 +358,7 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
             SECP256K1_CHECKMEM_DEFINE(&tmp_pub, sizeof(tmp_pub));
             CHECK(ret == 1);
 
-            ret = secp521r1_hd_derive_priv(ctx, &parsed, &m, (unsigned int)SECP521R1_HD_HARDENED_BIT | 7U);
+            ret = secp521r1_hd_derive_priv(ctx, &parsed, &m, (uint32_t)(SECP521R1_HD_HARDENED_BIT | 7U));
             SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
             SECP256K1_CHECKMEM_DEFINE(&parsed, sizeof(parsed));
             CHECK(ret == 1);

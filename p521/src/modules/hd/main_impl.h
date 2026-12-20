@@ -162,7 +162,7 @@ int secp521r1_hd_xpub_from_xpriv(const secp521r1_context *ctx, secp521r1_hd_xpub
     return 1;
 }
 
-int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *child, const secp521r1_hd_xpriv *parent, unsigned int index) {
+int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *child, const secp521r1_hd_xpriv *parent, uint32_t index) {
     p521_scalar d, t, child_d;
     p521_gej pj;
     p521_ge p;
@@ -238,7 +238,7 @@ int secp521r1_hd_derive_priv(const secp521r1_context *ctx, secp521r1_hd_xpriv *c
     return ok;
 }
 
-int secp521r1_hd_derive_pub(const secp521r1_context *ctx, secp521r1_hd_xpub *child, const secp521r1_hd_xpub *parent, unsigned int index) {
+int secp521r1_hd_derive_pub(const secp521r1_context *ctx, secp521r1_hd_xpub *child, const secp521r1_hd_xpub *parent, uint32_t index) {
     p521_ge p, child_p;
     p521_scalar t;
     p521_shake256 st;

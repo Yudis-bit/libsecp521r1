@@ -29,7 +29,7 @@ static void print_fe32(FILE *fp, const p521_fe_storage *f) {
 #endif
     fprintf(fp, "P521_FE_STORAGE_CONST(");
     for (i = 16; i >= 0; i--) {
-        fprintf(fp, "%s0x%xU", (i == 16) ? "" : ",", (unsigned int)w[i]);
+        fprintf(fp, "%s0x%lxU", (i == 16) ? "" : ",", (unsigned long)w[i]);
     }
     fprintf(fp, ")");
 }
@@ -38,9 +38,9 @@ int main(int argc, char **argv) {
     const char *out_path = (argc > 1) ? argv[1] : "src/precomputed_ecmult_gen.c";
     FILE *fp;
     int b, p;
-    p521_ge_storage table[COMB_BLOCKS][COMB_POINTS];
+    p521_ge_storage table[COMB_BLOCKS * COMB_POINTS];
 
-    p521_ecmult_gen_compute_table(&table[0][0], &p521_ge_const_g, COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
+    p521_ecmult_gen_compute_table(table, &p521_ge_const_g, COMB_BLOCKS, COMB_TEETH, COMB_SPACING);
 
     fp = fopen(out_path, "w");
     if (fp == NULL) {
@@ -54,14 +54,18 @@ int main(int argc, char **argv) {
     fprintf(fp, "#if defined(EXHAUSTIVE_TEST_ORDER)\n");
     fprintf(fp, "p521_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];\n");
     fprintf(fp, "#else\n");
+    fprintf(fp, "#if COMB_BLOCKS != %d || COMB_TEETH != %d\n", COMB_BLOCKS, COMB_TEETH);
+    fprintf(fp, "#error \"precomputed_ecmult_gen.c was generated for COMB_BLOCKS=%d COMB_TEETH=%d; regenerate the table to use other values\"\n",
+            COMB_BLOCKS, COMB_TEETH);
+    fprintf(fp, "#endif\n");
     fprintf(fp, "const p521_ge_storage p521_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS] = {\n");
     for (b = 0; b < COMB_BLOCKS; b++) {
         fprintf(fp, "    {\n");
         for (p = 0; p < COMB_POINTS; p++) {
             fprintf(fp, "        {");
-            print_fe32(fp, &table[b][p].x);
+            print_fe32(fp, &table[b * COMB_POINTS + p].x);
             fprintf(fp, ",");
-            print_fe32(fp, &table[b][p].y);
+            print_fe32(fp, &table[b * COMB_POINTS + p].y);
             fprintf(fp, "}%s\n", (p + 1 < COMB_POINTS) ? "," : "");
         }
         fprintf(fp, "    }%s\n", (b + 1 < COMB_BLOCKS) ? "," : "");

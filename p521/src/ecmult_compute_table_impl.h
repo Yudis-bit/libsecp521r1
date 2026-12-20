@@ -17,8 +17,8 @@ static void p521_ecmult_compute_table(p521_ge_storage *table, int window_g, cons
     p521_gej gj;
     p521_ge ge, dgen;
     p521_gej dgenj;
-    int j;
-    int table_size = 1 << (window_g - 2);
+    size_t j;
+    size_t table_size = ((size_t)1) << (window_g - 2);
 
     gj = *gen;
     p521_ge_set_gej_var(&ge, &gj);

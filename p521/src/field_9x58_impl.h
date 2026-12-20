@@ -57,7 +57,11 @@ static void p521_fe_impl_normalize(p521_fe *r) {
     t7 += (t6 >> 58); t6 &= P521_FE_M; m &= t6;
     t8 += (t7 >> 58); t7 &= P521_FE_M; m &= t7;
 
-    /* At most a single carry at bit 57 of t8 (total < 2*p). */
+    /* At most a single carry at bit 57 of t8 (total < 2*p).
+     * After pass 1, t8 <= TOPM + 2m - 1 (TOPM + 63 at magnitude m = 32), which
+     * still fits below bit 58. The worst case is lower limbs at their maximum
+     * with the top limb equal to TOPM (setting all limbs to max cancels part of
+     * the incoming carry when masking the top limb). */
     VERIFY_CHECK((t8 >> 58) == 0);
 
     /* T >= p = 2^521 - 1 iff (t8 >> 57) != 0 OR (t8 == TOPM && m == M).
@@ -367,6 +371,8 @@ static SECP256K1_INLINE void p521_fe_impl_to_storage(p521_fe_storage *r, const p
 }
 
 static SECP256K1_INLINE void p521_fe_impl_from_storage(p521_fe *r, const p521_fe_storage *a) {
+    /* Storage holds a 521-bit value: only the low 9 bits of the top word may be set. */
+    VERIFY_CHECK((a->n[8] >> 9) == 0);
     p521_fe_unpack_words(r->n, a->n);
 }
 
