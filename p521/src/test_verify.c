@@ -1537,6 +1537,10 @@ static void test_negative_and_boundary_apis(secp521r1_context *ctx) {
                 set_small_be66(bad_sig + 66, 2);
                 set_small_be66(sk_a, 3);
                 CHECK(secp521r1_adaptor_adapt(ctx, bad_sig, bad_presig, sk_a) == 0);
+                /* Restore matching malformed R (adapt zeroes bad_sig on failure)
+                 * so adaptor_extract reaches the packed-R parse check. */
+                memcpy(bad_sig, bad_presig, 66);
+                set_small_be66(bad_sig + 66, 2);
                 CHECK(secp521r1_adaptor_extract(ctx, out_t, bad_sig, bad_presig, NULL) == 0);
             }
             secp521r1_context_destroy(ctx_plain);

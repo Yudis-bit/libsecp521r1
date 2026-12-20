@@ -270,7 +270,8 @@ int secp521r1_adaptor_adapt(const secp521r1_context *ctx, unsigned char *sig132,
     ARG_CHECK(presig132 != NULL);
     ARG_CHECK(adaptor_secret66 != NULL);
 
-    /* Validate nonce commitment R as a well-formed packed66 point, matching preverify/verify. */
+    /* Validate public nonce commitment R as a well-formed packed66 point
+     * (runs variable-time sqrt on public R), matching preverify/verify. */
     if (!p521_eckey_pubkey_parse_packed(&R, presig132)) {
         memset(sig132, 0, 132);
         return 0;
@@ -320,10 +321,20 @@ int secp521r1_adaptor_extract(const secp521r1_context *ctx, unsigned char *adapt
     if (!r_eq) {
         return 0;
     }
-    if (!p521_eckey_pubkey_parse_packed(&R, presig132)) {
-        return 0;
+    /* Matched nonce commitment R is public; declassify a local copy before
+     * variable-time packed66 parsing (sqrt). */
+    {
+        unsigned char r66[66];
+        int r_ok;
+        memcpy(r66, presig132, 66);
+        secp521r1_declassify(ctx, r66, 66);
+        r_ok = p521_eckey_pubkey_parse_packed(&R, r66);
+        p521_ge_clear(&R);
+        secp256k1_memclear_explicit(r66, sizeof(r66));
+        if (!r_ok) {
+            return 0;
+        }
     }
-    p521_ge_clear(&R);
     p521_scalar_set_b66(&s, sig132 + 66, &ov1);
     p521_scalar_set_b66(&z, presig132 + 66, &ov2);
     p521_scalar_negate(&z, &z);

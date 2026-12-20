@@ -332,14 +332,17 @@ int secp521r1_ec_pubkey_serialize(const secp521r1_context *ctx, unsigned char *o
     } else {
         ARG_CHECK(0);
     }
-    /* 0x00^66 is a valid packed66 P-521 point (0, +sqrt(b)); fill failed
-     * packed66 serialization with unparseable 0xFF bytes instead. */
-    memset(output, (mode == P521_PUBKEY_MODE_PACKED) ? 0xff : 0, len);
+    memset(output, 0, len);
     if (secp521r1_pubkey_load(ctx, &Q, pubkey)) {
         ret = p521_eckey_pubkey_serialize(&Q, output, &len, mode);
         if (ret) {
             *outputlen = len;
         }
+    }
+    if (!ret && mode == P521_PUBKEY_MODE_PACKED) {
+        /* 0x00^66 is a valid packed66 P-521 point (0, +sqrt(b)); fill failed
+         * packed66 serialization with unparseable 0xFF bytes instead. */
+        memset(output, 0xff, len);
     }
     return ret;
 }

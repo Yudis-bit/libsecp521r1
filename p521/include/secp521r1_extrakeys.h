@@ -34,9 +34,9 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_keypair_pub(
 
 /* Additive tweak of a full (x, y) keypair: (d, P) -> (d + tweak, P + tweak*G).
  * tweak66 must be a canonical 66-byte big-endian scalar with top 7 bits zero
- * and value < n. Constant-time in both keypair secret and tweak66; on
- * secp521r1_context_static the generator table is absent, so the operation
- * falls back to unblinded constant-time p521_ecmult_const_blinded. */
+ * and value < n. Constant-time in both keypair secret and tweak66 after
+ * keypair load; on secp521r1_context_static the generator table is absent, so
+ * the operation falls back to unblinded constant-time p521_ecmult_const_blinded. */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_keypair_tweak_add(
     const secp521r1_context *ctx,
     secp521r1_keypair *keypair,

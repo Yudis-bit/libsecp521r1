@@ -303,9 +303,12 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         SECP256K1_CHECKMEM_DEFINE(tweak, sizeof(tweak));
         CHECK(ret == 1);
 
-        /* Also exercise secp521r1_keypair_tweak_add CT fallback on context_static. */
+        /* Also exercise secp521r1_keypair_tweak_add CT fallback on context_static.
+         * context_static has declassify == 0, so mark kp_st defined and taint only
+         * tweak66 to verify zero secret-dependent branches on tweak66. */
         {
             secp521r1_keypair kp_st = kp;
+            SECP256K1_CHECKMEM_DEFINE(&kp_st, sizeof(kp_st));
             SECP256K1_CHECKMEM_UNDEFINE(tweak, sizeof(tweak));
             ret = secp521r1_keypair_tweak_add(secp521r1_context_static, &kp_st, tweak);
             SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));

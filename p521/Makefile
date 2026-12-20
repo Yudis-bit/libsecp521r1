@@ -147,7 +147,7 @@ $(B)/fuzz_p521_libfuzzer: fuzz/fuzz_p521.c $(PRECOMPUTED_ECMULT_C) $(P521_DEPS) 
 	$(LIBFUZZER_CC) $(CFLAGS) -g -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer $(CPPFLAGS) $(WARN) $(DEFS) -DSECP521R1_STATIC $(P521INC) fuzz/fuzz_p521.c src/secp521r1.c $(PRECOMPUTED_ECMULT_C) src/precomputed_ecmult_gen.c -o $@
 
 fuzz-libfuzzer: $(B)/fuzz_p521_libfuzzer
-	UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(RUN_PREFIX)$(B)/fuzz_p521_libfuzzer -runs=5000 -max_len=256
+	UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(RUN_PREFIX)$(B)/fuzz_p521_libfuzzer -runs=5000 -max_len=512
 
 # ---- Benchmarks ------------------------------------------------------------
 

@@ -186,9 +186,10 @@ SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_ec_pubkey_parse(
  * secp521r1_adaptor_adapt), output buffers must not overlap input buffers.
  *
  * Serialize a public key.
- * For SECP521R1_EC_PACKED, failure fills output with unparseable 0xFF bytes
- * (0x00^66 is a valid P-521 point (0, +sqrt(b))); compressed/uncompressed modes
- * zero-fill on failure. Always check the return value. */
+ * For SECP521R1_EC_PACKED, failure after argument checks fills output with
+ * unparseable 0xFF bytes (0x00^66 is a valid P-521 point (0, +sqrt(b)));
+ * compressed/uncompressed modes zero-fill on failure. Always check the return
+ * value. */
 SECP521R1_API SECP521R1_WARN_UNUSED_RESULT int secp521r1_ec_pubkey_serialize(
     const secp521r1_context *ctx,
     unsigned char *output,
