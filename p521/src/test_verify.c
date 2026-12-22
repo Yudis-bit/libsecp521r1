@@ -482,7 +482,7 @@ static void test_roasbeef_vectors(const secp521r1_context *ctx) {
         CHECK(secp521r1_hd_xpub_serialize(ctx, out146, &mp) == 1);
         CHECK(memcmp(out146, p521_rv_hd_hd_master_public, 146) == 0);
         CHECK(secp521r1_hd_xpub_parse(ctx, &parsed_pub, out146) == 1);
-        CHECK(secp521r1_hd_xpub_pubkey(ctx, &pk, &mp) == 1);
+        CHECK(secp521r1_hd_xpub_pubkey(ctx, &pk, &parsed_pub) == 1);
         CHECK(secp521r1_hd_key_id(ctx, id32, &pk) == 1);
         CHECK(memcmp(id32, p521_rv_hd_hd_master_id, 32) == 0);
 
@@ -506,7 +506,8 @@ static void test_roasbeef_vectors(const secp521r1_context *ctx) {
         CHECK(memcmp(out146 + 80, p521_rv_shake_normal, 66) == 0);
         CHECK(memcmp(out146 + 16, p521_rv_shake_normal + 66, 64) == 0);
         CHECK(secp521r1_hd_xpub_from_xpriv(ctx, &np, &n) == 1);
-        CHECK(secp521r1_hd_derive_pub(ctx, &np_from_pub, &hp, 42U) == 1);
+        CHECK(secp521r1_hd_xpub_parse(ctx, &parsed_pub, p521_rv_hd_hd_hardened_public) == 1);
+        CHECK(secp521r1_hd_derive_pub(ctx, &np_from_pub, &parsed_pub, 42U) == 1);
         CHECK(memcmp(&np, &np_from_pub, sizeof(np)) == 0);
         CHECK(secp521r1_hd_xpub_serialize(ctx, out146, &np) == 1);
         CHECK(memcmp(out146, p521_rv_hd_hd_normal_public, 146) == 0);
