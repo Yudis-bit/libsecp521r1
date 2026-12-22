@@ -1349,8 +1349,10 @@ static void test_negative_and_boundary_apis(secp521r1_context *ctx) {
          * - Tampered bound_mode (downgrade 2 -> 0 or invalid mode 9) MUST fail MAC check + scrub
          * - msg == NULL with msglen > 0 MUST trigger illegal_callback in nonce_gen / nonce_gen_counter */
         {
-            unsigned char tw66[66], zsn[sizeof(secp521r1_musig_secnonce)];
-            secp521r1_musig_keyagg_cache cache_tw = cache, cache_mut;
+            unsigned char tw66[66], sk3[66], zsn[sizeof(secp521r1_musig_secnonce)];
+            secp521r1_pubkey pk3, agg_other;
+            const secp521r1_pubkey *pks_other[2];
+            secp521r1_musig_keyagg_cache cache_tw = cache, cache_mut, cache_other;
             secp521r1_musig_session sess_tw, sess_empty;
             secp521r1_musig_secnonce sn_b, sn_pre_bad, sn_pre_ok, sn_early_bad, sn_early_ok;
             secp521r1_musig_pubnonce pn_tmp;
@@ -1360,9 +1362,19 @@ static void test_negative_and_boundary_apis(secp521r1_context *ctx) {
 
             memset(zsn, 0, sizeof(zsn));
             set_small_be66(tw66, 0x77U);
+            set_small_be66(sk3, 0x33U);
+            CHECK(secp521r1_ec_pubkey_create(ctx, &pk3, sk3) == 1);
+            pks_other[0] = &pk3; pks_other[1] = &pk2;
+            CHECK(secp521r1_musig_pubkey_agg(ctx, &agg_other, &cache_other, pks_other, 2) == 1);
             CHECK(secp521r1_musig_pubkey_ec_tweak_add(ctx, &tweaked_pk, &cache_tw, tw66) == 1);
             CHECK(secp521r1_musig_nonce_process(ctx, &sess_tw, &aggn, m1, sizeof(m1), &cache_tw, NULL) == 1);
             CHECK(secp521r1_musig_nonce_process(ctx, &sess_empty, &aggn, NULL, 0, &cache, NULL) == 1);
+
+            /* partial_sig_verify MUST reject keyagg_cache mismatched with session
+             * (tweaked same roster or unrelated roster sharing the same second key). */
+            CHECK(secp521r1_musig_partial_sig_verify(ctx, &psig1, &pn1, &pk1, &cache_tw, &sess) == 0);
+            CHECK(secp521r1_musig_partial_sig_verify(ctx, &psig2, &pn2, &pk2, &cache_tw, &sess) == 0);
+            CHECK(secp521r1_musig_partial_sig_verify(ctx, &psig2, &pn2, &pk2, &cache_other, &sess) == 0);
 
             /* Bound nonce for (cache, m1) rejected on (cache, m2), and secnonce is scrubbed. */
             memset(r1, 0x33, 32);

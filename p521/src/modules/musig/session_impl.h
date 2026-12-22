@@ -680,6 +680,7 @@ int secp521r1_musig_partial_sig_verify(const secp521r1_context *ctx, const secp5
     p521_gej rj, n2j;
     p521_musig_keyagg_cache_internal cache_i;
     p521_musig_session_internal si;
+    unsigned char cache_pre_hash[32];
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(partial_sig != NULL);
@@ -693,6 +694,12 @@ int secp521r1_musig_partial_sig_verify(const secp521r1_context *ctx, const secp5
         !secp521r1_pubkey_load(ctx, &pk, pubkey) ||
         !p521_musig_keyagg_cache_load(ctx, &cache_i, keyagg_cache) ||
         !p521_musig_session_load(ctx, &si, session)) {
+        return 0;
+    }
+
+    /* Verify that keyagg_cache matches the session (same check as partial_sign). */
+    p521_musig_ctx_hash(cache_pre_hash, keyagg_cache, NULL, 0, 0);
+    if (memcmp(cache_pre_hash, si.pre_ctx_hash, 32) != 0) {
         return 0;
     }
 
