@@ -472,7 +472,6 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         ret = secp521r1_silentpayments_recipient_label_create(ctx, &lbl, lcache.tweak, key2, 1);
         SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
         SECP256K1_CHECKMEM_DEFINE(&lbl, sizeof(lbl));
-        SECP256K1_CHECKMEM_DEFINE(lcache.tweak, 66);
         CHECK(ret == 1);
         CHECK(secp521r1_silentpayments_recipient_label_serialize(ctx, lcache.label_ser, &lbl) == 1);
         CHECK(secp521r1_silentpayments_recipient_create_labeled_spend_pubkey(ctx, &labeled_spend_pk, &pk, &lbl) == 1);
@@ -501,6 +500,7 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         tx_outs[1] = &gen_out1;
         fos[0] = &fo0;
         fos[1] = &fo1;
+        /* Keep lcache.tweak undefined (secret) across recipient_scan_outputs. */
         SECP256K1_CHECKMEM_UNDEFINE(key2, 66);
         ret = secp521r1_silentpayments_recipient_scan_outputs(ctx, fos, &n_found, tx_outs, 2, key2, &ps, &pk, ctime_sp_label_lookup, &lcache);
         SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
@@ -508,7 +508,26 @@ static void run_api_ctime_tests(secp521r1_context *ctx) {
         SECP256K1_CHECKMEM_DEFINE(&fo0, sizeof(fo0));
         SECP256K1_CHECKMEM_DEFINE(&fo1, sizeof(fo1));
         SECP256K1_CHECKMEM_DEFINE(key2, 66);
+        SECP256K1_CHECKMEM_DEFINE(lcache.tweak, 66);
         CHECK(ret == 1 && n_found == 2 && fo0.found_with_label == 0 && fo1.found_with_label == 1);
+
+        /* Invalid tainted label tweaks (0 and >= n) must also fail in constant time. */
+        {
+            ctime_sp_label_cache bad_lcache;
+            int lt_case;
+            memcpy(bad_lcache.label_ser, lcache.label_ser, 66);
+            for (lt_case = 0; lt_case < 2; lt_case++) {
+                memset(bad_lcache.tweak, lt_case == 0 ? 0x00 : 0xff, 66);
+                SECP256K1_CHECKMEM_UNDEFINE(key2, 66);
+                SECP256K1_CHECKMEM_UNDEFINE(bad_lcache.tweak, 66);
+                ret = secp521r1_silentpayments_recipient_scan_outputs(ctx, fos, &n_found, tx_outs, 2, key2, &ps, &pk, ctime_sp_label_lookup, &bad_lcache);
+                SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
+                SECP256K1_CHECKMEM_DEFINE(&n_found, sizeof(n_found));
+                SECP256K1_CHECKMEM_DEFINE(key2, 66);
+                SECP256K1_CHECKMEM_DEFINE(bad_lcache.tweak, 66);
+                CHECK(ret == 0 && n_found == 0);
+            }
+        }
     }
 
     /* 9. ElligatorSquared create & xdh */

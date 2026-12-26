@@ -715,9 +715,9 @@ int secp521r1_silentpayments_recipient_scan_outputs(
             found_outputs[k]->output = *tx_outputs[found_idx];
             if (label_tweak != NULL) {
                 p521_scalar label_tweak_scalar;
-                int overflow = 0;
-                p521_scalar_set_b66(&label_tweak_scalar, label_tweak, &overflow);
-                if (overflow || p521_scalar_is_zero(&label_tweak_scalar)) {
+                int valid_label_tweak = p521_scalar_set_b66_seckey(&label_tweak_scalar, label_tweak);
+                secp521r1_declassify(ctx, &valid_label_tweak, sizeof(valid_label_tweak));
+                if (!valid_label_tweak) {
                     p521_scalar_clear(&label_tweak_scalar);
                     p521_sp_scan_iter_clear(&t_k_scalar, &unlabeled_output_pk, &unlabeled_output_ge,
                                             &unlabeled_output_negated_ge, &label_ge, label_candidates_gej);
